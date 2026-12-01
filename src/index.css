@@ -1,0 +1,150 @@
+@import "tailwindcss";
+
+:root {
+  --bg-base: #13161c;
+  --bg-card: #1b1f27;
+  --bg-elevated: #242934;
+  --border-subtle: #2d3340;
+  --border-thin: #6b7280;
+  --border-subgrid: #9ca3af;
+  --text-primary: #e5e7eb;
+  --text-muted: #9ca3af;
+  --digit-player: #6085a8;
+  --variant-sage: #5f9e7e;
+  --variant-amber: #c99352;
+  --variant-coral: #c46d64;
+  --variant-lavender: #8e7cc3;
+  --variant-cyan: #5c9ead;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    background-color: #13161c;
+    color: #e5e7eb;
+  }
+
+  body {
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    overscroll-behavior: none;
+  }
+}
+
+/* Subtle board shake on mistake */
+@keyframes board-shake {
+  0%, 100% { transform: translateX(0); }
+  18% { transform: translateX(-4px); }
+  36% { transform: translateX(4px); }
+  54% { transform: translateX(-3px); }
+  72% { transform: translateX(2px); }
+}
+
+.animate-board-shake {
+  animation: board-shake 0.32s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+/* Calm terracotta flash on wrong entry */
+@keyframes mistake-flash {
+  0% {
+    background-color: rgba(196, 109, 100, 0.38);
+    box-shadow: inset 0 0 0 2px rgba(196, 109, 100, 0.9);
+  }
+  100% {
+    background-color: rgba(196, 109, 100, 0.04);
+    box-shadow: inset 0 0 0 0 rgba(196, 109, 100, 0);
+  }
+}
+
+.animate-mistake-flash {
+  animation: mistake-flash 0.52s ease-out both;
+}
+
+/* Soft sage wave on row/column/box completion */
+@keyframes unit-clear-wave {
+  0% {
+    background-color: rgba(95, 158, 126, 0);
+  }
+  35% {
+    background-color: rgba(95, 158, 126, 0.25);
+  }
+  100% {
+    background-color: rgba(95, 158, 126, 0);
+  }
+}
+
+.animate-unit-wave {
+  animation: unit-clear-wave 0.64s ease-out both;
+}
+
+/* Tactile pop for placed digit */
+@keyframes digit-pop {
+  0% {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-digit-pop {
+  animation: digit-pop 0.16s ease-out both;
+}
+
+/* Modal & toast transitions */
+@keyframes modal-enter {
+  0% {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-modal-enter {
+  animation: modal-enter 0.2s ease-out both;
+}
+
+@keyframes clear-banner {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  82% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+}
+
+.animate-clear-banner {
+  animation: clear-banner 1.1s ease-out forwards;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #13161c;
+}
+::-webkit-scrollbar-thumb {
+  background: #2d3340;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3f4758;
+}

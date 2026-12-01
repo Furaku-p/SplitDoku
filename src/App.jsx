@@ -1,0 +1,391 @@
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { VARIANT_FOLDERS } from './data/variantCatalog.js';
+import { soundEngine } from './engine/soundEngine.js';
+import {
+  loadOptions,
+  saveOptions,
+  loadLevels,
+  saveLevels,
+  loadAllSaves,
+  saveBoardState,
+  clearBoardSave,
+  loadLastSession,
+  saveLastSession,
+  resetAllProgressStorage,
+  getBoardCompletionStats,
+  loadDevMode,
+  saveDevMode,
+  isDevUrlHash,
+} from './state/storage.js';
+import {
+  MainMenuScreen,
+  QuitScreen,
+  ModeSelectScreen,
+  SoloHubScreen,
+  FolderScreen,
+} from './components/MenuScreens.jsx';
+import { GameplayScreen } from './components/GameplayScreen.jsx';
+import { BoardStudioScreen } from './components/BoardStudioScreen.jsx';
+import { OptionsModal } from './components/OptionsModal.jsx';
+import { RulesModal } from './components/RulesModal.jsx';
+
+export default function App() {
+  const [screen, setScreen] = useState('menu'); // 'menu' | 'quit' | 'modeSelect' | 'soloHub' | 'folder' | 'play' | 'studio'
+  const [options, setOptions] = useState(() => loadOptions());
+  const [levels, setLevels] = useState(() => loadLevels());
+  const [saves, setSaves] = useState(() => loadAllSaves());
+  const [lastSession, setLastSession] = useState(() => loadLastSession());
+  const [devMode, setDevMode] = useState(() => loadDevMode());
+  const [devToast, setDevToast] = useState('');
+
+  const [activeFolderId, setActiveFolderId] = useState('classic');
+  const [activeBoardId, setActiveBoardId] = useState(null);
+  const [studioReturnScreen, setStudioReturnScreen] = useState('soloHub');
+
+  const [showOptions, setShowOptions] = useState(false);
+  const [rulesModalVariantIds, setRulesModalVariantIds] = useState(null);
+  const keyBufferRef = useRef({ text: '', timer: null });
+
+  const showDevNotice = useCallback((msg) => {
+    setDevToast(msg);
+    window.setTimeout(() => setDevToast(''), 2200);
+  }, []);
+
+  const unlockDevMode = useCallback(() => {
+    setDevMode(true);
+    saveDevMode(true);
+    soundEngine.playValidPlace(4);
+    showDevNotice('DEV MODE (#dev) Unlocked');
+  }, [showDevNotice]);
+
+  const lockDevMode = useCallback(() => {
+    setDevMode(false);
+    saveDevMode(false);
+    soundEngine.playClick();
+    setScreen((prev) => (prev === 'studio' ? 'soloHub' : prev));
+    showDevNotice('Dev Mode Locked');
+  }, [showDevNotice]);
+
+  // Listen for live URL hash change (#dev)
+  useEffect(() => {
+    const onHashChange = () => {
+      if (isDevUrlHash()) {
+        unlockDevMode();
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [unlockDevMode]);
+
+  // Secret keyboard sequence listener: type "#dev" while in Solo (SoloHub or Folder)
+  useEffect(() => {
+    const inSoloSection = screen === 'soloHub' || screen === 'folder';
+    if (!inSoloSection || devMode) {
+      keyBufferRef.current.text = '';
+      return undefined;
+    }
+
+    const onKeyDown = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) {
+        return;
+      }
+      if (typeof e.key !== 'string' || e.key.length !== 1) return;
+
+      const nextText = (keyBufferRef.current.text + e.key).slice(-4);
+      keyBufferRef.current.text = nextText;
+
+      if (keyBufferRef.current.timer) {
+        window.clearTimeout(keyBufferRef.current.timer);
+      }
+      keyBufferRef.current.timer = window.setTimeout(() => {
+        keyBufferRef.current.text = '';
+      }, 2500);
+
+      if (nextText === '#dev') {
+        keyBufferRef.current.text = '';
+        unlockDevMode();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      if (keyBufferRef.current.timer) {
+        window.clearTimeout(keyBufferRef.current.timer);
+      }
+    };
+  }, [screen, devMode, unlockDevMode]);
+
+  // Sync audio synthesizer with options
+  useEffect(() => {
+    soundEngine.configure({
+      masterSound: options.masterSound,
+      clickSfx: options.clickSfx,
+    });
+  }, [options.masterSound, options.clickSfx]);
+
+  const handleUpdateOptions = useCallback((patch) => {
+    setOptions((prev) => {
+      const next = { ...prev, ...patch };
+      saveOptions(next);
+      return next;
+    });
+  }, []);
+
+  const handleUpdateLevels = useCallback((nextLevels) => {
+    setLevels(nextLevels);
+    saveLevels(nextLevels);
+  }, []);
+
+  const handleSaveBoardChange = useCallback((boardId, boardSave) => {
+    const nextSaves = saveBoardState(boardId, boardSave);
+    setSaves(nextSaves);
+  }, []);
+
+  const handleClearBoardSave = useCallback((boardId) => {
+    const nextSaves = clearBoardSave(boardId);
+    setSaves(nextSaves);
+  }, []);
+
+  const handleResetAllProgress = useCallback(() => {
+    resetAllProgressStorage();
+    setSaves({});
+    setLastSession(null);
+  }, []);
+
+  const openBoard = useCallback((folderId, boardId) => {
+    setActiveFolderId(folderId);
+    setActiveBoardId(boardId);
+    setLastSession({ folderId, boardId, updatedAt: Date.now() });
+    saveLastSession(folderId, boardId);
+    setScreen('play');
+    soundEngine.playClick();
+  }, []);
+
+  const openStudio = useCallback(
+    (folderId, returnTo) => {
+      if (!devMode) return;
+      setActiveFolderId(folderId || 'classic');
+      setStudioReturnScreen(returnTo);
+      setScreen('studio');
+      soundEngine.playClick();
+    },
+    [devMode]
+  );
+
+  // Compute global completion summary
+  const { totalBoards, totalCompleted } = useMemo(() => {
+    let boardsCount = 0;
+    let doneCount = 0;
+    for (const folder of VARIANT_FOLDERS) {
+      const list = levels[folder.id] || [];
+      boardsCount += list.length;
+      for (const b of list) {
+        if (getBoardCompletionStats(b, saves[b.id]).status === 'completed') {
+          doneCount++;
+        }
+      }
+    }
+    return { totalBoards: boardsCount, totalCompleted: doneCount };
+  }, [levels, saves]);
+
+  // Resolve Resume Last Board shortcut if an active unfinished board exists
+  const resumeInfo = useMemo(() => {
+    if (lastSession?.folderId && lastSession?.boardId) {
+      const list = levels[lastSession.folderId] || [];
+      const board = list.find((b) => b.id === lastSession.boardId);
+      if (board) {
+        const stats = getBoardCompletionStats(board, saves[board.id]);
+        if (stats.status === 'in_progress') {
+          return { folderId: lastSession.folderId, board, stats };
+        }
+      }
+    }
+    // Fallback: find most recently updated in_progress board across all folders
+    let latest = null;
+    for (const folder of VARIANT_FOLDERS) {
+      for (const board of levels[folder.id] || []) {
+        const save = saves[board.id];
+        const stats = getBoardCompletionStats(board, save);
+        if (stats.status === 'in_progress') {
+          if (!latest || (save?.updatedAt || 0) > (latest.updatedAt || 0)) {
+            latest = { folderId: folder.id, board, stats, updatedAt: save?.updatedAt || 0 };
+          }
+        }
+      }
+    }
+    return latest;
+  }, [lastSession, levels, saves]);
+
+  const activeFolderBoards = levels[activeFolderId] || [];
+  const activeBoard = activeFolderBoards.find((b) => b.id === activeBoardId) || null;
+  const nextBoardId = useMemo(() => {
+    if (!activeBoard) return null;
+    const idx = activeFolderBoards.findIndex((b) => b.id === activeBoard.id);
+    return idx >= 0 && idx + 1 < activeFolderBoards.length
+      ? activeFolderBoards[idx + 1].id
+      : null;
+  }, [activeBoard, activeFolderBoards]);
+
+  return (
+    <>
+      {screen === 'menu' && (
+        <MainMenuScreen
+          resumeInfo={resumeInfo}
+          totalCompleted={totalCompleted}
+          totalBoards={totalBoards}
+          onPlay={() => {
+            soundEngine.playClick();
+            setScreen('modeSelect');
+          }}
+          onResume={openBoard}
+          onOpenOptions={() => {
+            soundEngine.playClick();
+            setShowOptions(true);
+          }}
+          onQuit={() => {
+            soundEngine.playClick();
+            setScreen('quit');
+          }}
+        />
+      )}
+
+      {screen === 'quit' && (
+        <QuitScreen
+          onReturnToMenu={() => {
+            soundEngine.playClick();
+            setScreen('menu');
+          }}
+        />
+      )}
+
+      {screen === 'modeSelect' && (
+        <ModeSelectScreen
+          totalCompleted={totalCompleted}
+          totalBoards={totalBoards}
+          onSelectSolo={() => {
+            soundEngine.playClick();
+            setScreen('soloHub');
+          }}
+          onBack={() => {
+            soundEngine.playClick();
+            setScreen('menu');
+          }}
+        />
+      )}
+
+      {screen === 'soloHub' && (
+        <SoloHubScreen
+          levels={levels}
+          saves={saves}
+          devMode={devMode}
+          onUnlockDev={unlockDevMode}
+          onLockDev={lockDevMode}
+          onBack={() => {
+            soundEngine.playClick();
+            setScreen('modeSelect');
+          }}
+          onSelectFolder={(fId) => {
+            soundEngine.playClick();
+            setActiveFolderId(fId);
+            setScreen('folder');
+          }}
+          onOpenStudio={(fId) => openStudio(fId, 'soloHub')}
+          onOpenOptions={() => {
+            soundEngine.playClick();
+            setShowOptions(true);
+          }}
+        />
+      )}
+
+      {screen === 'folder' && (
+        <FolderScreen
+          folderId={activeFolderId}
+          boards={activeFolderBoards}
+          saves={saves}
+          devMode={devMode}
+          onUnlockDev={unlockDevMode}
+          onLockDev={lockDevMode}
+          onBack={() => {
+            soundEngine.playClick();
+            setScreen('soloHub');
+          }}
+          onOpenBoard={openBoard}
+          onOpenRules={(ids) => {
+            soundEngine.playClick();
+            setRulesModalVariantIds(ids);
+          }}
+          onOpenStudio={(fId) => openStudio(fId, 'folder')}
+        />
+      )}
+
+      {screen === 'play' && activeBoard && (
+        <GameplayScreen
+          key={activeBoard.id}
+          folderId={activeFolderId}
+          board={activeBoard}
+          initialSave={saves[activeBoard.id] || null}
+          options={options}
+          nextBoardId={nextBoardId}
+          onSaveChange={handleSaveBoardChange}
+          onClearSave={handleClearBoardSave}
+          onBackToFolder={() => {
+            soundEngine.playClick();
+            setScreen('folder');
+          }}
+          onOpenNextBoard={openBoard}
+          onOpenRules={(ids) => {
+            soundEngine.playClick();
+            setRulesModalVariantIds(ids);
+          }}
+          onOpenOptions={() => {
+            soundEngine.playClick();
+            setShowOptions(true);
+          }}
+          onEnableCasualMode={() => handleUpdateOptions({ casualMode: true })}
+        />
+      )}
+
+      {screen === 'studio' && devMode && (
+        <BoardStudioScreen
+          initialFolderId={activeFolderId}
+          levels={levels}
+          onUpdateLevels={handleUpdateLevels}
+          onClearBoardSave={handleClearBoardSave}
+          onLockDev={lockDevMode}
+          onBack={() => {
+            soundEngine.playClick();
+            setScreen(studioReturnScreen);
+          }}
+          onTestPlay={(fId, bId) => openBoard(fId, bId)}
+        />
+      )}
+
+      {devToast && (
+        <div
+          role="status"
+          className="animate-modal-enter fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-xl border border-[#c99352]/50 bg-[#1b1f27] px-4 py-2 font-mono text-xs font-semibold text-[#c99352] shadow-xl"
+        >
+          {devToast}
+        </div>
+      )}
+
+      {/* Global Modals */}
+      <OptionsModal
+        isOpen={showOptions}
+        options={options}
+        onUpdateOptions={handleUpdateOptions}
+        onResetProgress={handleResetAllProgress}
+        onClose={() => setShowOptions(false)}
+      />
+
+      <RulesModal
+        isOpen={Boolean(rulesModalVariantIds)}
+        variantIds={rulesModalVariantIds || ['classic']}
+        onClose={() => setRulesModalVariantIds(null)}
+      />
+    </>
+  );
+}
