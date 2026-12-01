@@ -592,24 +592,24 @@ export function BoardStudioScreen({
   const emptyNotes = useMemo(() => Array.from({ length: 81 }, () => []), []);
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#13161c] text-[#e5e7eb]">
+    <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
       {/* Studio Top Bar */}
-      <header className="sticky top-0 z-20 border-b border-[#2d3340] bg-[#1b1f27]/95 backdrop-blur-xs">
+      <header className="sticky top-0 z-20 border-b border-[var(--border-card)] bg-[var(--bg-card)]/95 backdrop-blur-xs">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-3">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={onBack}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#2d3340] bg-[#242934] px-2.5 py-1.5 text-xs font-semibold text-[#e5e7eb] hover:bg-[#2d3340]"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-card)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[#2d3340]"
             >
               <IconArrowLeft className="h-3.5 w-3.5" />
               <span>Exit Studio</span>
             </button>
             <div>
-              <h1 className="font-mono text-sm font-bold tracking-wider text-[#e5e7eb]">
+              <h1 className="font-mono text-sm font-bold tracking-wider text-[var(--ink-primary)]">
                 BOARD STUDIO
               </h1>
-              <p className="hidden text-[11px] text-[#9ca3af] sm:block">
+              <p className="hidden text-[11px] text-[var(--ink-secondary)] sm:block">
                 Create, validate, reorder (3–10 per folder) & export defaultLevels.js
               </p>
             </div>
@@ -639,7 +639,7 @@ export function BoardStudioScreen({
                 commitDraftToLevels();
                 setShowExportModal(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#c99352]/50 bg-[#c99352]/18 px-3 py-1.5 text-xs font-semibold text-[#e5e7eb] hover:bg-[#c99352]/28"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#c99352]/50 bg-[#c99352]/18 px-3 py-1.5 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[#c99352]/28"
             >
               <IconDownload className="h-3.5 w-3.5 text-[#c99352]" />
               <span>Export Levels Code</span>
@@ -662,11 +662,11 @@ export function BoardStudioScreen({
       {/* Main 3-Column Studio Workspace */}
       <main className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 gap-5 px-4 py-5 xl:grid-cols-[260px_minmax(0,1fr)_310px]">
         {/* COLUMN 1: Folder & Board Manager */}
-        <section className="flex flex-col gap-3 rounded-2xl border border-[#2d3340] bg-[#1b1f27] p-4">
+        <section className="flex flex-col gap-3 rounded-sm border border-[var(--border-card)] bg-[var(--bg-card)] p-4">
           <div>
             <label
               htmlFor="studio-folder-select"
-              className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#9ca3af]"
+              className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-secondary)]"
             >
               Variant Folder (13)
             </label>
@@ -674,7 +674,7 @@ export function BoardStudioScreen({
               id="studio-folder-select"
               value={folderId}
               onChange={(e) => setFolderId(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-[#373f51] bg-[#13161c] px-3 py-2 text-xs font-semibold text-[#e5e7eb] focus:border-[#6085a8] focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-[#373f51] bg-[var(--bg-subtle)] px-3 py-2 text-xs font-semibold text-[var(--ink-primary)] focus:border-[#6085a8] focus:outline-none"
             >
               {VARIANT_FOLDERS.map((f) => (
                 <option key={f.id} value={f.id}>
@@ -685,14 +685,14 @@ export function BoardStudioScreen({
           </div>
 
           <div className="flex items-center justify-between pt-1">
-            <span className="font-mono text-[10px] uppercase tracking-wider text-[#9ca3af]">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--ink-secondary)]">
               Boards ({folderBoards.length}/10)
             </span>
             <button
               type="button"
               onClick={handleAddBoard}
               disabled={folderBoards.length >= 10}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#6085a8]/50 bg-[#6085a8]/18 px-2 py-1 text-[11px] font-semibold text-[#e5e7eb] hover:bg-[#6085a8]/30 disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#6085a8]/50 bg-[#6085a8]/18 px-2 py-1 text-[11px] font-semibold text-[var(--ink-primary)] hover:bg-[#6085a8]/30 disabled:opacity-40"
             >
               <IconPlus className="h-3 w-3" />
               New Board
@@ -707,8 +707,8 @@ export function BoardStudioScreen({
                   key={b.id}
                   className={`flex items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 transition-colors ${
                     isSelected
-                      ? 'border-[#6085a8] bg-[#242934]'
-                      : 'border-[#2d3340] bg-[#13161c] hover:bg-[#1e232d]'
+                      ? 'border-[#6085a8] bg-[var(--bg-subtle)]'
+                      : 'border-[var(--border-card)] bg-[var(--bg-subtle)] hover:bg-[#1e232d]'
                   }`}
                 >
                   <button
@@ -716,10 +716,10 @@ export function BoardStudioScreen({
                     onClick={() => setSelectedBoardId(b.id)}
                     className="min-w-0 flex-1 text-left"
                   >
-                    <div className="truncate text-xs font-semibold text-[#e5e7eb]">
+                    <div className="truncate text-xs font-semibold text-[var(--ink-primary)]">
                       {idx + 1}. {b.title}
                     </div>
-                    <div className="font-mono text-[10px] text-[#9ca3af]">
+                    <div className="font-mono text-[10px] text-[var(--ink-secondary)]">
                       {b.difficulty} · {b.estTime}
                     </div>
                   </button>
@@ -730,7 +730,7 @@ export function BoardStudioScreen({
                       onClick={() => handleMoveBoard(idx, -1)}
                       disabled={idx === 0}
                       title="Move Up"
-                      className="rounded p-1 text-[#9ca3af] hover:bg-[#2d3340] hover:text-[#e5e7eb] disabled:opacity-25"
+                      className="rounded p-1 text-[var(--ink-secondary)] hover:bg-[#2d3340] hover:text-[var(--ink-primary)] disabled:opacity-25"
                     >
                       <IconChevronUp className="h-3 w-3" />
                     </button>
@@ -739,7 +739,7 @@ export function BoardStudioScreen({
                       onClick={() => handleMoveBoard(idx, 1)}
                       disabled={idx === folderBoards.length - 1}
                       title="Move Down"
-                      className="rounded p-1 text-[#9ca3af] hover:bg-[#2d3340] hover:text-[#e5e7eb] disabled:opacity-25"
+                      className="rounded p-1 text-[var(--ink-secondary)] hover:bg-[#2d3340] hover:text-[var(--ink-primary)] disabled:opacity-25"
                     >
                       <IconChevronDown className="h-3 w-3" />
                     </button>
@@ -748,7 +748,7 @@ export function BoardStudioScreen({
                       onClick={() => handleDuplicateBoard(b)}
                       disabled={folderBoards.length >= 10}
                       title="Duplicate Board"
-                      className="rounded p-1 text-[#9ca3af] hover:bg-[#2d3340] hover:text-[#e5e7eb] disabled:opacity-25"
+                      className="rounded p-1 text-[var(--ink-secondary)] hover:bg-[#2d3340] hover:text-[var(--ink-primary)] disabled:opacity-25"
                     >
                       <IconCopy className="h-3 w-3" />
                     </button>
@@ -757,7 +757,7 @@ export function BoardStudioScreen({
                       onClick={() => handleDeleteBoard(b.id)}
                       disabled={folderBoards.length <= 1}
                       title="Delete Board"
-                      className="rounded p-1 text-[#9ca3af] hover:bg-[#c46d64]/20 hover:text-[#c46d64] disabled:opacity-25"
+                      className="rounded p-1 text-[var(--ink-secondary)] hover:bg-[#c46d64]/20 hover:text-[#c46d64] disabled:opacity-25"
                     >
                       <IconTrash className="h-3 w-3" />
                     </button>
@@ -771,7 +771,7 @@ export function BoardStudioScreen({
         {/* COLUMN 2: Interactive 9×9 Grid + Tool Palette */}
         <section className="flex flex-col gap-3.5">
           {/* Interactive Tool Palette */}
-          <div className="rounded-2xl border border-[#2d3340] bg-[#1b1f27] p-3">
+          <div className="rounded-sm border border-[var(--border-card)] bg-[var(--bg-card)] p-3">
             <div className="flex flex-wrap gap-1.5">
               {STUDIO_TOOLS.map((t) => {
                 const active = tool === t.id;
@@ -782,8 +782,8 @@ export function BoardStudioScreen({
                     onClick={() => setTool(t.id)}
                     className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
                       active
-                        ? 'border-[#6085a8] bg-[#6085a8]/25 text-[#e5e7eb]'
-                        : 'border-[#2d3340] bg-[#13161c] text-[#9ca3af] hover:text-[#e5e7eb]'
+                        ? 'border-[#6085a8] bg-[#6085a8]/25 text-[var(--ink-primary)]'
+                        : 'border-[var(--border-card)] bg-[var(--bg-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                     }`}
                   >
                     {t.label}
@@ -793,7 +793,7 @@ export function BoardStudioScreen({
             </div>
 
             {activeToolMeta?.hint && (
-              <p className="mt-2.5 font-mono text-[11px] text-[#9ca3af]">
+              <p className="mt-2.5 font-mono text-[11px] text-[var(--ink-secondary)]">
                 {activeToolMeta.hint}
                 {pairAnchor !== null && (
                   <span className="ml-2 text-[#c99352]">
@@ -805,8 +805,8 @@ export function BoardStudioScreen({
 
             {/* Line Builder Action Bar */}
             {activeToolMeta?.group === 'line' && (
-              <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-[#2d3340] pt-2.5">
-                <span className="font-mono text-[11px] text-[#9ca3af]">
+              <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-[var(--border-card)] pt-2.5">
+                <span className="font-mono text-[11px] text-[var(--ink-secondary)]">
                   Draft ({draftLine.length} cells):{' '}
                   {draftLine.length ? draftLine.map(formatCoord).join(' → ') : 'Click cells on grid'}
                 </span>
@@ -815,7 +815,7 @@ export function BoardStudioScreen({
                     type="button"
                     onClick={() => setDraftLine([])}
                     disabled={!draftLine.length}
-                    className="rounded-lg border border-[#373f51] bg-[#242934] px-2.5 py-1 text-[11px] font-semibold text-[#e5e7eb] disabled:opacity-40"
+                    className="rounded-lg border border-[#373f51] bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-primary)] disabled:opacity-40"
                   >
                     Clear
                   </button>
@@ -833,11 +833,11 @@ export function BoardStudioScreen({
 
             {/* Killer Cage Action Bar */}
             {tool === 'killer' && (
-              <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-[#2d3340] pt-2.5">
-                <span className="font-mono text-[11px] text-[#9ca3af]">
+              <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-[var(--border-card)] pt-2.5">
+                <span className="font-mono text-[11px] text-[var(--ink-secondary)]">
                   Cage ({draftCage.length} cells)
                 </span>
-                <label className="flex items-center gap-1.5 text-xs text-[#9ca3af]">
+                <label className="flex items-center gap-1.5 text-xs text-[var(--ink-secondary)]">
                   Sum:
                   <input
                     type="number"
@@ -845,7 +845,7 @@ export function BoardStudioScreen({
                     max="45"
                     value={cageSumInput}
                     onChange={(e) => setCageSumInput(e.target.value)}
-                    className="w-16 rounded-lg border border-[#373f51] bg-[#13161c] px-2 py-1 font-mono text-xs text-[#e5e7eb]"
+                    className="w-16 rounded-lg border border-[#373f51] bg-[var(--bg-subtle)] px-2 py-1 font-mono text-xs text-[var(--ink-primary)]"
                   />
                 </label>
                 <div className="ml-auto flex gap-1.5">
@@ -853,7 +853,7 @@ export function BoardStudioScreen({
                     type="button"
                     onClick={() => setDraftCage([])}
                     disabled={!draftCage.length}
-                    className="rounded-lg border border-[#373f51] bg-[#242934] px-2.5 py-1 text-[11px] font-semibold text-[#e5e7eb] disabled:opacity-40"
+                    className="rounded-lg border border-[#373f51] bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-primary)] disabled:opacity-40"
                   >
                     Clear
                   </button>
@@ -871,8 +871,8 @@ export function BoardStudioScreen({
 
             {/* Sandwich Inline Clue Input */}
             {sandwichPrompt && (
-              <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-[#2d3340] pt-2.5">
-                <span className="font-mono text-xs text-[#e5e7eb]">
+              <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-[var(--border-card)] pt-2.5">
+                <span className="font-mono text-xs text-[var(--ink-primary)]">
                   Sandwich {sandwichPrompt.axis === 'rows' ? `Row ${String.fromCharCode(65 + sandwichPrompt.index)}` : `Col ${sandwichPrompt.index + 1}`}:
                 </span>
                 <input
@@ -882,7 +882,7 @@ export function BoardStudioScreen({
                   placeholder="Blank to clear"
                   value={sandwichPrompt.value}
                   onChange={(e) => setSandwichPrompt({ ...sandwichPrompt, value: e.target.value })}
-                  className="w-28 rounded-lg border border-[#373f51] bg-[#13161c] px-2 py-1 font-mono text-xs text-[#e5e7eb]"
+                  className="w-28 rounded-lg border border-[#373f51] bg-[var(--bg-subtle)] px-2 py-1 font-mono text-xs text-[var(--ink-primary)]"
                 />
                 <button
                   type="button"
@@ -894,7 +894,7 @@ export function BoardStudioScreen({
                 <button
                   type="button"
                   onClick={() => setSandwichPrompt(null)}
-                  className="rounded-lg border border-[#373f51] bg-[#242934] px-2.5 py-1 text-xs text-[#9ca3af]"
+                  className="rounded-lg border border-[#373f51] bg-[var(--bg-subtle)] px-2.5 py-1 text-xs text-[var(--ink-secondary)]"
                 >
                   Cancel
                 </button>
@@ -922,7 +922,7 @@ export function BoardStudioScreen({
           />
 
           {/* Digit Keypad + Solver Controls */}
-          <div className="flex flex-col gap-2.5 rounded-2xl border border-[#2d3340] bg-[#1b1f27] p-3">
+          <div className="flex flex-col gap-2.5 rounded-sm border border-[var(--border-card)] bg-[var(--bg-card)] p-3">
             {(tool === 'givens' || tool === 'solution') && (
               <div className="grid grid-cols-10 gap-1">
                 {[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((d) => (
@@ -930,7 +930,7 @@ export function BoardStudioScreen({
                     key={d}
                     type="button"
                     onClick={() => handleSetDigit(d)}
-                    className="rounded-lg border border-[#2d3340] bg-[#13161c] py-2 font-mono text-xs font-bold text-[#e5e7eb] hover:border-[#6085a8] hover:bg-[#242934]"
+                    className="rounded-lg border border-[var(--border-card)] bg-[var(--bg-subtle)] py-2 font-mono text-xs font-bold text-[var(--ink-primary)] hover:border-[#6085a8] hover:bg-[var(--bg-subtle)]"
                   >
                     {d === 0 ? '×' : d}
                   </button>
@@ -950,7 +950,7 @@ export function BoardStudioScreen({
               <button
                 type="button"
                 onClick={handleGenerateStarterGrid}
-                className="rounded-xl border border-[#373f51] bg-[#242934] px-3 py-2 text-xs font-semibold text-[#e5e7eb] hover:bg-[#2d3340]"
+                className="rounded-xl border border-[#373f51] bg-[var(--bg-subtle)] px-3 py-2 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[#2d3340]"
               >
                 Generate Classic Base
               </button>
@@ -960,7 +960,7 @@ export function BoardStudioScreen({
                   setGivens(new Array(81).fill(0));
                   setValidationResult(null);
                 }}
-                className="rounded-xl border border-[#2d3340] bg-[#13161c] px-3 py-2 text-xs font-semibold text-[#9ca3af] hover:text-[#e5e7eb]"
+                className="rounded-xl border border-[var(--border-card)] bg-[var(--bg-subtle)] px-3 py-2 text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
               >
                 Clear Givens
               </button>
@@ -981,15 +981,15 @@ export function BoardStudioScreen({
         </section>
 
         {/* COLUMN 3: Metadata & Attached Constraints */}
-        <section className="flex flex-col gap-3.5 rounded-2xl border border-[#2d3340] bg-[#1b1f27] p-4">
-          <div className="flex items-center justify-between border-b border-[#2d3340] pb-2.5">
-            <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-[#e5e7eb]">
+        <section className="flex flex-col gap-3.5 rounded-sm border border-[var(--border-card)] bg-[var(--bg-card)] p-4">
+          <div className="flex items-center justify-between border-b border-[var(--border-card)] pb-2.5">
+            <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-[var(--ink-primary)]">
               Board Metadata
             </h2>
             <button
               type="button"
               onClick={() => commitDraftToLevels()}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#242934] px-2.5 py-1 text-xs font-semibold text-[#5f9e7e] hover:bg-[#2d3340]"
+              className="inline-flex items-center gap-1 rounded-lg bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-semibold text-[#5f9e7e] hover:bg-[#2d3340]"
             >
               <IconCheck className="h-3.5 w-3.5" />
               Save
@@ -998,24 +998,24 @@ export function BoardStudioScreen({
 
           <div className="space-y-3">
             <div>
-              <label className="block font-mono text-[10px] uppercase text-[#9ca3af]">Title</label>
+              <label className="block font-mono text-[10px] uppercase text-[var(--ink-secondary)]">Title</label>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#373f51] bg-[#13161c] px-3 py-2 text-xs font-semibold text-[#e5e7eb] focus:border-[#6085a8] focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-[#373f51] bg-[var(--bg-subtle)] px-3 py-2 text-xs font-semibold text-[var(--ink-primary)] focus:border-[#6085a8] focus:outline-none"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block font-mono text-[10px] uppercase text-[#9ca3af]">
+                <label className="block font-mono text-[10px] uppercase text-[var(--ink-secondary)]">
                   Difficulty
                 </label>
                 <select
                   value={difficulty}
                   onChange={(e) => setDifficulty(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-[#373f51] bg-[#13161c] px-2.5 py-2 text-xs font-semibold text-[#e5e7eb]"
+                  className="mt-1 w-full rounded-xl border border-[#373f51] bg-[var(--bg-subtle)] px-2.5 py-2 text-xs font-semibold text-[var(--ink-primary)]"
                 >
                   {DIFFICULTIES.map((d) => (
                     <option key={d} value={d}>
@@ -1025,7 +1025,7 @@ export function BoardStudioScreen({
                 </select>
               </div>
               <div>
-                <label className="block font-mono text-[10px] uppercase text-[#9ca3af]">
+                <label className="block font-mono text-[10px] uppercase text-[var(--ink-secondary)]">
                   Est. Time
                 </label>
                 <input
@@ -1033,7 +1033,7 @@ export function BoardStudioScreen({
                   value={estTime}
                   onChange={(e) => setEstTime(e.target.value)}
                   placeholder="~5 min"
-                  className="mt-1 w-full rounded-xl border border-[#373f51] bg-[#13161c] px-2.5 py-2 font-mono text-xs text-[#e5e7eb]"
+                  className="mt-1 w-full rounded-xl border border-[#373f51] bg-[var(--bg-subtle)] px-2.5 py-2 font-mono text-xs text-[var(--ink-primary)]"
                 />
               </div>
             </div>
@@ -1041,7 +1041,7 @@ export function BoardStudioScreen({
             {/* Mode Symbol Tags Multi-Toggle */}
             <div>
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[10px] uppercase text-[#9ca3af]">
+                <span className="font-mono text-[10px] uppercase text-[var(--ink-secondary)]">
                   Mode Symbol Tags
                 </span>
                 <button
@@ -1068,8 +1068,8 @@ export function BoardStudioScreen({
                       }
                       className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-semibold transition-colors ${
                         active
-                          ? 'border-[#6085a8] bg-[#6085a8]/22 text-[#e5e7eb]'
-                          : 'border-[#2d3340] bg-[#13161c] text-[#6b7280] hover:text-[#9ca3af]'
+                          ? 'border-[#6085a8] bg-[#6085a8]/22 text-[var(--ink-primary)]'
+                          : 'border-[var(--border-card)] bg-[var(--bg-subtle)] text-[#6b7280] hover:text-[var(--ink-secondary)]'
                       }`}
                     >
                       <VariantSymbol variantId={f.id} size={12} />
@@ -1082,9 +1082,9 @@ export function BoardStudioScreen({
           </div>
 
           {/* Attached Variant Constraints Inspector */}
-          <div className="mt-1 border-t border-[#2d3340] pt-3">
+          <div className="mt-1 border-t border-[var(--border-card)] pt-3">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] uppercase text-[#9ca3af]">
+              <span className="font-mono text-[10px] uppercase text-[var(--ink-secondary)]">
                 Attached Constraints
               </span>
               <button
@@ -1108,7 +1108,7 @@ export function BoardStudioScreen({
                 variants[key].map((line, i) => (
                   <div
                     key={`${key}-${i}`}
-                    className="flex items-center justify-between rounded-lg border border-[#2d3340] bg-[#13161c] px-2.5 py-1.5"
+                    className="flex items-center justify-between rounded-lg border border-[var(--border-card)] bg-[var(--bg-subtle)] px-2.5 py-1.5"
                   >
                     <span className="truncate font-mono text-[11px]" style={{ color }}>
                       {label} #{i + 1}: {line.map(formatCoord).join('-')}
@@ -1121,7 +1121,7 @@ export function BoardStudioScreen({
                           [key]: prev[key].filter((_, idx) => idx !== i),
                         }))
                       }
-                      className="ml-2 text-[#9ca3af] hover:text-[#c46d64]"
+                      className="ml-2 text-[var(--ink-secondary)] hover:text-[#c46d64]"
                     >
                       ×
                     </button>
@@ -1132,7 +1132,7 @@ export function BoardStudioScreen({
               {variants.cages.map((cage, i) => (
                 <div
                   key={`cage-${i}`}
-                  className="flex items-center justify-between rounded-lg border border-[#2d3340] bg-[#13161c] px-2.5 py-1.5"
+                  className="flex items-center justify-between rounded-lg border border-[var(--border-card)] bg-[var(--bg-subtle)] px-2.5 py-1.5"
                 >
                   <span className="truncate font-mono text-[11px] text-[#c99352]">
                     Cage #{i + 1} (sum {cage.sum}): {cage.cells.map(formatCoord).join(',')}
@@ -1145,7 +1145,7 @@ export function BoardStudioScreen({
                         cages: prev.cages.filter((_, idx) => idx !== i),
                       }))
                     }
-                    className="ml-2 text-[#9ca3af] hover:text-[#c46d64]"
+                    className="ml-2 text-[var(--ink-secondary)] hover:text-[#c46d64]"
                   >
                     ×
                   </button>
@@ -1153,12 +1153,12 @@ export function BoardStudioScreen({
               ))}
 
               {variants.kropki.length > 0 && (
-                <div className="flex items-center justify-between rounded-lg border border-[#2d3340] bg-[#13161c] px-2.5 py-1.5 font-mono text-[11px] text-[#e5e7eb]">
+                <div className="flex items-center justify-between rounded-lg border border-[var(--border-card)] bg-[var(--bg-subtle)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--ink-primary)]">
                   <span>Kropki Dots: {variants.kropki.length}</span>
                   <button
                     type="button"
                     onClick={() => setVariants((prev) => ({ ...prev, kropki: [] }))}
-                    className="text-[#9ca3af] hover:text-[#c46d64]"
+                    className="text-[var(--ink-secondary)] hover:text-[#c46d64]"
                   >
                     Clear
                   </button>
@@ -1166,12 +1166,12 @@ export function BoardStudioScreen({
               )}
 
               {variants.xv.length > 0 && (
-                <div className="flex items-center justify-between rounded-lg border border-[#2d3340] bg-[#13161c] px-2.5 py-1.5 font-mono text-[11px] text-[#c99352]">
+                <div className="flex items-center justify-between rounded-lg border border-[var(--border-card)] bg-[var(--bg-subtle)] px-2.5 py-1.5 font-mono text-[11px] text-[#c99352]">
                   <span>XV Markers: {variants.xv.length}</span>
                   <button
                     type="button"
                     onClick={() => setVariants((prev) => ({ ...prev, xv: [] }))}
-                    className="text-[#9ca3af] hover:text-[#c46d64]"
+                    className="text-[var(--ink-secondary)] hover:text-[#c46d64]"
                   >
                     Clear
                   </button>
@@ -1180,7 +1180,7 @@ export function BoardStudioScreen({
 
               {(Object.keys(variants.sandwich.rows).length > 0 ||
                 Object.keys(variants.sandwich.cols).length > 0) && (
-                <div className="flex items-center justify-between rounded-lg border border-[#2d3340] bg-[#13161c] px-2.5 py-1.5 font-mono text-[11px] text-[#c46d64]">
+                <div className="flex items-center justify-between rounded-lg border border-[var(--border-card)] bg-[var(--bg-subtle)] px-2.5 py-1.5 font-mono text-[11px] text-[#c46d64]">
                   <span>
                     Sandwich: {Object.keys(variants.sandwich.rows).length}R /{' '}
                     {Object.keys(variants.sandwich.cols).length}C
@@ -1190,7 +1190,7 @@ export function BoardStudioScreen({
                     onClick={() =>
                       setVariants((prev) => ({ ...prev, sandwich: { rows: {}, cols: {} } }))
                     }
-                    className="text-[#9ca3af] hover:text-[#c46d64]"
+                    className="text-[var(--ink-secondary)] hover:text-[#c46d64]"
                   >
                     Clear
                   </button>
@@ -1198,7 +1198,7 @@ export function BoardStudioScreen({
               )}
 
               {(variants.parity.even.length > 0 || variants.parity.odd.length > 0) && (
-                <div className="flex items-center justify-between rounded-lg border border-[#2d3340] bg-[#13161c] px-2.5 py-1.5 font-mono text-[11px] text-[#5f9e7e]">
+                <div className="flex items-center justify-between rounded-lg border border-[var(--border-card)] bg-[var(--bg-subtle)] px-2.5 py-1.5 font-mono text-[11px] text-[#5f9e7e]">
                   <span>
                     Parity: {variants.parity.even.length} Even / {variants.parity.odd.length} Odd
                   </span>
@@ -1207,7 +1207,7 @@ export function BoardStudioScreen({
                     onClick={() =>
                       setVariants((prev) => ({ ...prev, parity: { even: [], odd: [] } }))
                     }
-                    className="text-[#9ca3af] hover:text-[#c46d64]"
+                    className="text-[var(--ink-secondary)] hover:text-[#c46d64]"
                   >
                     Clear
                   </button>
@@ -1227,21 +1227,21 @@ export function BoardStudioScreen({
           onClick={() => setShowExportModal(false)}
         >
           <div
-            className="animate-modal-enter flex max-h-[85vh] w-full max-w-2xl flex-col rounded-2xl border border-[#2d3340] bg-[#1b1f27] p-5 shadow-2xl"
+            className="animate-modal-enter flex max-h-[85vh] w-full max-w-2xl flex-col rounded-sm border border-[var(--border-card)] bg-[var(--bg-card)] p-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-[#2d3340] pb-3">
+            <div className="flex items-center justify-between border-b border-[var(--border-card)] pb-3">
               <div>
-                <h2 className="text-base font-bold text-[#e5e7eb]">Export defaultLevels.js</h2>
-                <p className="text-xs text-[#9ca3af]">
-                  Paste into <code className="font-mono text-[#e5e7eb]">src/data/defaultLevels.js</code> and run{' '}
-                  <code className="font-mono text-[#e5e7eb]">npm run build</code> to bake into standalone index.html.
+                <h2 className="text-base font-bold text-[var(--ink-primary)]">Export defaultLevels.js</h2>
+                <p className="text-xs text-[var(--ink-secondary)]">
+                  Paste into <code className="font-mono text-[var(--ink-primary)]">src/data/defaultLevels.js</code> and run{' '}
+                  <code className="font-mono text-[var(--ink-primary)]">npm run build</code> to bake into standalone index.html.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowExportModal(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-[#9ca3af] hover:bg-[#242934] hover:text-[#e5e7eb]"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
               >
                 <IconClose className="h-4 w-4" />
               </button>
@@ -1250,7 +1250,7 @@ export function BoardStudioScreen({
             <textarea
               readOnly
               value={exportCode}
-              className="mt-3 h-72 w-full rounded-xl border border-[#2d3340] bg-[#13161c] p-3 font-mono text-[11px] text-[#d1d5db] focus:outline-none"
+              className="mt-3 h-72 w-full rounded-xl border border-[var(--border-card)] bg-[var(--bg-subtle)] p-3 font-mono text-[11px] text-[var(--ink-primary)] focus:outline-none"
             />
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
@@ -1270,7 +1270,7 @@ export function BoardStudioScreen({
                 <button
                   type="button"
                   onClick={handleCopyExport}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#373f51] bg-[#242934] px-3.5 py-2 text-xs font-semibold text-[#e5e7eb] hover:bg-[#2d3340]"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#373f51] bg-[var(--bg-subtle)] px-3.5 py-2 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[#2d3340]"
                 >
                   <IconCopy className="h-3.5 w-3.5" />
                   {copiedExport ? 'Copied!' : 'Copy Code'}

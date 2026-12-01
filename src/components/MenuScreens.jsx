@@ -1,27 +1,50 @@
 import React, { useState, useRef } from 'react';
-import { VARIANT_FOLDERS, VARIANT_MAP, DIFFICULTY_META } from '../data/variantCatalog.js';
+import { VARIANT_FOLDERS, VARIANT_MAP } from '../data/variantCatalog.js';
 import { getBoardCompletionStats, formatDuration } from '../state/storage.js';
 import { detectActiveVariantTags } from '../engine/variantEngine.js';
 import {
   SudoVerseEmblem,
+  SoloCardIllustration,
   VariantSymbol,
-  ModeTagBadge,
+  ThemeToggleButton,
   IconPlay,
   IconSettings,
   IconPower,
   IconArrowLeft,
   IconClock,
-  IconCheck,
   IconHelp,
   IconPlus,
   IconEdit,
-  IconUser,
-  IconUsers,
-  IconSwords,
   IconClose,
+  IconStar,
+  IconLock,
+  IconTrophy,
 } from './Icons.jsx';
 
-/* Subtle Creator Code Prompt (opened by 5 rapid taps on Solo header for touch devices) */
+const DIFF_STYLE = {
+  Easy: {
+    backgroundColor: 'var(--diff-easy-bg)',
+    color: 'var(--diff-easy-text)',
+    borderColor: 'var(--diff-easy-border)',
+  },
+  Medium: {
+    backgroundColor: 'var(--diff-med-bg)',
+    color: 'var(--diff-med-text)',
+    borderColor: 'var(--diff-med-border)',
+  },
+  Hard: {
+    backgroundColor: 'var(--diff-hard-bg)',
+    color: 'var(--diff-hard-text)',
+    borderColor: 'var(--diff-hard-border)',
+  },
+  Expert: {
+    backgroundColor: 'var(--diff-exp-bg)',
+    color: 'var(--diff-exp-text)',
+    borderColor: 'var(--diff-exp-border)',
+  },
+};
+
+/* Subtle Creator Code Prompt (5 rapid taps on Solo header for touch devices) */
 function CreatorCodeModal({ isOpen, onUnlock, onClose }) {
   const [code, setCode] = useState('');
   const [error, setError] = useState(false);
@@ -45,25 +68,25 @@ function CreatorCodeModal({ isOpen, onUnlock, onClose }) {
       role="dialog"
       aria-modal="true"
       aria-label="Enter creator code"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
       onClick={onClose}
     >
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="animate-modal-enter w-full max-w-xs rounded-2xl border border-[#2d3340] bg-[#1b1f27] p-4 shadow-2xl"
+        className="game-card animate-modal-enter w-full max-w-xs rounded-2xl p-5"
       >
         <div className="flex items-center justify-between">
-          <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#e5e7eb]">
+          <span className="text-sm font-bold text-[var(--ink-primary)]">
             Enter creator code
           </span>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded p-1 text-[#9ca3af] hover:text-[#e5e7eb]"
+            className="rounded-lg p-1 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
           >
-            <IconClose className="h-3.5 w-3.5" />
+            <IconClose className="h-4 w-4" />
           </button>
         </div>
         <input
@@ -75,22 +98,22 @@ function CreatorCodeModal({ isOpen, onUnlock, onClose }) {
             if (error) setError(false);
           }}
           placeholder="Creator code"
-          className="mt-3 w-full rounded-xl border border-[#373f51] bg-[#13161c] px-3 py-2 font-mono text-xs text-[#e5e7eb] focus:border-[#6085a8] focus:outline-none"
+          className="font-tabular mt-3 w-full rounded-xl border border-[var(--border-card)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--ink-primary)] focus:border-[var(--accent-coral)] focus:outline-none"
         />
         {error && (
-          <p className="mt-1.5 font-mono text-[11px] text-[#c46d64]">Invalid code</p>
+          <p className="mt-1.5 text-xs font-semibold text-[var(--accent-rose)]">Invalid code</p>
         )}
-        <div className="mt-3 flex gap-2">
+        <div className="mt-4 flex gap-2">
           <button
             type="submit"
-            className="flex-1 rounded-xl bg-[#6085a8] px-3 py-2 text-xs font-bold text-[#13161c] hover:bg-[#7195b8]"
+            className="btn-primary-3d flex-1 rounded-xl px-3 py-2 text-xs font-bold"
           >
             Unlock
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 rounded-xl border border-[#373f51] bg-[#242934] px-3 py-2 text-xs font-semibold text-[#e5e7eb]"
+            className="btn-soft-3d flex-1 rounded-xl px-3 py-2 text-xs font-bold"
           >
             Cancel
           </button>
@@ -114,10 +137,12 @@ function useRapidTapTrigger(enabled, onTrigger) {
 }
 
 /* -------------------------------------------------------------------------- */
-/* 1. MAIN MENU SCREEN                                                        */
+/* 1. TITLE / HOME SCREEN (Classic Indie Game Title Presentation)             */
 /* -------------------------------------------------------------------------- */
 
 export function MainMenuScreen({
+  theme,
+  onToggleTheme,
   resumeInfo,
   totalCompleted,
   totalBoards,
@@ -127,97 +152,90 @@ export function MainMenuScreen({
   onQuit,
 }) {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#13161c] px-4 py-10">
-      <div className="w-full max-w-md">
-        {/* Emblem & Title */}
-        <div className="flex flex-col items-center text-center">
-          <SudoVerseEmblem className="h-14 w-14" />
-          <h1 className="mt-4 font-mono text-3xl font-extrabold tracking-[0.22em] text-[#e5e7eb]">
-            SUDO-VERSE
-          </h1>
-          <p className="mt-1.5 text-sm text-[#9ca3af]">
-            9×9 Editorial Logic Suite · 13 Variant Worlds
-          </p>
-          <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-[#2d3340] bg-[#1b1f27] px-3 py-1 font-mono text-[11px] text-[#9ca3af]">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#5f9e7e]" />
-            <span>
-              {totalCompleted} / {totalBoards} Boards Cleared
-            </span>
-          </div>
+    <div className="relative flex min-h-screen flex-col items-center justify-center px-4 py-10">
+      {/* Top-right Theme Toggle */}
+      <div className="absolute right-4 top-4 sm:right-6 sm:top-6">
+        <ThemeToggleButton theme={theme} onToggle={onToggleTheme} />
+      </div>
+
+      <main className="flex w-full max-w-sm flex-col items-center text-center">
+        {/* Iconic Logo Emblem */}
+        <SudoVerseEmblem className="h-20 w-20" />
+
+        <h1 className="mt-5 text-4xl font-black tracking-tight text-[var(--ink-primary)] sm:text-[2.75rem]">
+          SUDO-VERSE
+        </h1>
+
+        {/* Star Progress Pill */}
+        <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[var(--border-card)] bg-[var(--bg-card)] px-3.5 py-1 text-xs font-bold text-[var(--ink-secondary)] shadow-xs">
+          <IconStar filled className="h-3.5 w-3.5 text-[var(--accent-amber)]" />
+          <span className="font-tabular">
+            {totalCompleted} / {totalBoards} Cleared
+          </span>
         </div>
 
-        {/* Quick Resume Last Board Shortcut Card */}
+        {/* Compact Resume Banner (when a saved puzzle is in progress) */}
         {resumeInfo && (
           <button
             type="button"
             onClick={() => onResume(resumeInfo.folderId, resumeInfo.board.id)}
-            className="group mt-7 w-full rounded-2xl border border-[#6085a8]/45 bg-[#1b1f27] p-4 text-left transition-all hover:border-[#6085a8] hover:bg-[#202530]"
+            className="game-card-interactive group mt-7 flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left"
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#6085a8]">
-                Resume Last Board
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-subtle)]">
+                <VariantSymbol variantId={resumeInfo.folderId} size={20} />
               </span>
-              <span className="rounded-md bg-[#6085a8]/20 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#e5e7eb]">
-                In Progress ({resumeInfo.stats.percent}%)
-              </span>
-            </div>
-            <div className="mt-2 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#2d3340] bg-[#13161c]">
-                  <VariantSymbol variantId={resumeInfo.folderId} size={20} />
-                </span>
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-bold text-[#e5e7eb]">
-                    {resumeInfo.board.title}
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-[#9ca3af]">
-                    <span>{VARIANT_MAP[resumeInfo.folderId]?.name}</span>
-                    <span>·</span>
-                    <span className="font-mono">{formatDuration(resumeInfo.stats.elapsedSeconds)}</span>
-                  </div>
+              <div className="min-w-0">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent-teal)]">
+                  Resume · {resumeInfo.stats.percent}%
+                </div>
+                <div className="truncate text-sm font-extrabold text-[var(--ink-primary)]">
+                  {resumeInfo.board.title}
+                </div>
+                <div className="font-tabular text-xs text-[var(--ink-secondary)]">
+                  {VARIANT_MAP[resumeInfo.folderId]?.shortName} ·{' '}
+                  {formatDuration(resumeInfo.stats.elapsedSeconds)}
                 </div>
               </div>
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#6085a8]/20 text-[#e5e7eb] transition-transform group-hover:translate-x-0.5">
-                <IconPlay className="h-3.5 w-3.5" />
-              </span>
             </div>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-teal)] text-white transition-transform group-hover:scale-105">
+              <IconPlay className="h-4 w-4" />
+            </span>
           </button>
         )}
 
-        {/* Primary Menu Actions */}
-        <div className="mt-6 flex flex-col gap-2.5">
+        {/* Primary & Secondary Tactile Game Buttons */}
+        <div className="mt-7 flex w-full flex-col gap-3">
           <button
             type="button"
             onClick={onPlay}
-            className="flex w-full items-center justify-center gap-2.5 rounded-xl bg-[#6085a8] px-5 py-3.5 text-sm font-bold tracking-wide text-[#13161c] transition-colors hover:bg-[#7195b8] active:scale-[0.99]"
+            className="btn-primary-3d flex w-full items-center justify-center gap-2.5 rounded-2xl px-6 py-4 text-lg font-extrabold tracking-wide"
           >
-            <IconPlay className="h-4 w-4" />
-            <span>Play</span>
+            <IconPlay className="h-5 w-5" />
+            <span>PLAY</span>
           </button>
 
-          <button
-            type="button"
-            onClick={onOpenOptions}
-            className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-[#2d3340] bg-[#1b1f27] px-5 py-3 text-sm font-semibold text-[#e5e7eb] transition-colors hover:border-[#3f4758] hover:bg-[#242934]"
-          >
-            <IconSettings className="h-4 w-4 text-[#9ca3af]" />
-            <span>Options</span>
-          </button>
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={onOpenOptions}
+              className="btn-soft-3d flex items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-bold"
+            >
+              <IconSettings className="h-4 w-4 text-[var(--ink-secondary)]" />
+              <span>OPTIONS</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={onQuit}
-            className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-[#2d3340] bg-[#161a21] px-5 py-3 text-sm font-semibold text-[#9ca3af] transition-colors hover:border-[#c46d64]/45 hover:text-[#e5e7eb]"
-          >
-            <IconPower className="h-4 w-4" />
-            <span>Quit</span>
-          </button>
+            <button
+              type="button"
+              onClick={onQuit}
+              className="btn-soft-3d flex items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-bold text-[var(--ink-secondary)] hover:text-[var(--accent-rose)]"
+            >
+              <IconPower className="h-4 w-4" />
+              <span>QUIT</span>
+            </button>
+          </div>
         </div>
-
-        <p className="mt-8 text-center font-mono text-[11px] text-[#6b7280]">
-          100% Standalone · Offline Auto-Save Enabled
-        </p>
-      </div>
+      </main>
     </div>
   );
 }
@@ -228,19 +246,19 @@ export function MainMenuScreen({
 
 export function QuitScreen({ onReturnToMenu }) {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#13161c] px-4 py-10 text-center">
-      <div className="w-full max-w-sm rounded-2xl border border-[#2d3340] bg-[#1b1f27] p-7 shadow-xl">
-        <SudoVerseEmblem className="mx-auto h-12 w-12 opacity-80" />
-        <h2 className="mt-4 font-mono text-lg font-bold tracking-wide text-[#e5e7eb]">
+    <div className="flex min-h-screen flex-col items-center justify-center px-4 py-10 text-center">
+      <div className="game-card w-full max-w-sm rounded-3xl p-7">
+        <SudoVerseEmblem className="mx-auto h-14 w-14" />
+        <h2 className="mt-4 text-xl font-extrabold text-[var(--ink-primary)]">
           Session Closed
         </h2>
-        <p className="mt-1.5 text-sm text-[#9ca3af]">
-          All progress is safely stored. Safe to close this tab.
+        <p className="mt-1.5 text-sm text-[var(--ink-secondary)]">
+          Your puzzles are saved. Safe to close this tab.
         </p>
         <button
           type="button"
           onClick={onReturnToMenu}
-          className="mt-6 w-full rounded-xl border border-[#3f4758] bg-[#242934] px-4 py-2.5 text-sm font-semibold text-[#e5e7eb] transition-colors hover:bg-[#2d3340]"
+          className="btn-primary-3d mt-6 w-full rounded-2xl px-5 py-3 text-sm font-extrabold"
         >
           Return to Menu
         </button>
@@ -250,115 +268,123 @@ export function QuitScreen({ onReturnToMenu }) {
 }
 
 /* -------------------------------------------------------------------------- */
-/* 3. MODE SELECT SCREEN                                                      */
+/* 3. MODE SELECT SCREEN (3 Large Inviting Game-Mode Cards)                   */
 /* -------------------------------------------------------------------------- */
 
-export function ModeSelectScreen({ totalCompleted, totalBoards, onSelectSolo, onBack }) {
+export function ModeSelectScreen({
+  theme,
+  onToggleTheme,
+  totalCompleted,
+  totalBoards,
+  onSelectSolo,
+  onBack,
+}) {
   return (
-    <div className="flex min-h-screen flex-col bg-[#13161c]">
-      <header className="border-b border-[#2d3340] bg-[#1b1f27]/90">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3.5">
+    <div className="flex min-h-screen flex-col">
+      <header className="px-4 py-4 sm:px-6">
+        <div className="mx-auto flex max-w-5xl items-center justify-between">
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-2 rounded-lg border border-[#2d3340] bg-[#242934] px-3 py-1.5 text-xs font-semibold text-[#e5e7eb] transition-colors hover:bg-[#2d3340]"
+            className="btn-soft-3d inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
           >
-            <IconArrowLeft className="h-3.5 w-3.5" />
-            <span>Back to Main Menu</span>
+            <IconArrowLeft className="h-4 w-4" />
+            <span>Back</span>
           </button>
-          <span className="font-mono text-xs font-bold tracking-[0.2em] text-[#9ca3af]">
-            MODE SELECT
-          </span>
-          <div className="w-24" />
+          <h1 className="text-base font-extrabold tracking-tight text-[var(--ink-primary)] sm:text-lg">
+            Choose a Mode
+          </h1>
+          <ThemeToggleButton theme={theme} onToggle={onToggleTheme} />
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center px-4 py-10">
-        <div className="mb-8 text-center">
-          <h2 className="font-mono text-2xl font-bold tracking-wide text-[#e5e7eb]">
-            Choose Your Mode
-          </h2>
-          <p className="mt-1 text-sm text-[#9ca3af]">
-            Explore 13 handcrafted Solo variant collections or preview upcoming multiplayer modes.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {/* SOLO — Active */}
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 pb-12 pt-4 sm:px-6">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+          {/* 1. SOLO — Active Illustrated Game Card */}
           <button
             type="button"
             onClick={onSelectSolo}
-            className="group flex flex-col justify-between rounded-2xl border border-[#6085a8]/60 bg-[#1b1f27] p-6 text-left transition-all hover:border-[#6085a8] hover:bg-[#202530]"
+            className="game-card-interactive group flex flex-col items-center justify-between rounded-3xl p-6 text-center"
           >
+            <div className="flex w-full items-center justify-between">
+              <span className="rounded-full bg-[var(--diff-easy-bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--diff-easy-text)]">
+                Playable
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 font-tabular text-xs font-bold text-[var(--ink-primary)]">
+                <IconStar filled className="h-3.5 w-3.5 text-[var(--accent-amber)]" />
+                {totalCompleted}/{totalBoards}
+              </span>
+            </div>
+
+            <div className="my-6 flex h-24 w-24 items-center justify-center rounded-3xl bg-[var(--bg-subtle)] transition-transform group-hover:scale-105">
+              <SoloCardIllustration className="h-16 w-16" />
+            </div>
+
             <div>
-              <div className="flex items-center justify-between">
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#6085a8]/20 text-[#6085a8]">
-                  <IconUser className="h-5 w-5" />
-                </span>
-                <span className="rounded-full border border-[#5f9e7e]/45 bg-[#5f9e7e]/15 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#5f9e7e]">
-                  Playable
-                </span>
-              </div>
-              <h3 className="mt-5 font-mono text-xl font-extrabold tracking-wider text-[#e5e7eb]">
+              <h2 className="text-2xl font-black tracking-tight text-[var(--ink-primary)]">
                 SOLO
-              </h3>
-              <p className="mt-2 text-xs leading-relaxed text-[#9ca3af]">
-                13 variant folders from Classic 9×9 to Hybrid Master, with instant auto-save and visual rules.
+              </h2>
+              <p className="mt-1 text-xs font-medium text-[var(--ink-secondary)]">
+                13 handcrafted variant puzzle packs
               </p>
             </div>
-            <div className="mt-6 flex items-center justify-between border-t border-[#2d3340] pt-3.5 text-xs font-semibold text-[#e5e7eb]">
-              <span className="font-mono text-[#9ca3af]">
-                {totalCompleted}/{totalBoards} Cleared
-              </span>
-              <span className="text-[#6085a8] transition-transform group-hover:translate-x-0.5">
-                Enter Hub →
-              </span>
+
+            <div className="btn-primary-3d mt-6 w-full rounded-2xl py-3 text-sm font-extrabold">
+              Play Solo
             </div>
           </button>
 
-          {/* CO-OP — Placeholder */}
-          <div className="flex flex-col justify-between rounded-2xl border border-[#2d3340] bg-[#171b22] p-6 opacity-75">
+          {/* 2. CO-OP — Playful Locked Card */}
+          <div className="game-card flex flex-col items-center justify-between rounded-3xl p-6 text-center opacity-80">
+            <div className="flex w-full items-center justify-between">
+              <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-secondary)]">
+                Locked
+              </span>
+              <IconLock className="h-4 w-4 text-[var(--ink-muted)]" />
+            </div>
+
+            <div className="my-6 flex h-24 w-24 items-center justify-center rounded-3xl bg-[var(--bg-subtle)] text-[var(--ink-muted)]">
+              <IconLock className="h-10 w-10" />
+            </div>
+
             <div>
-              <div className="flex items-center justify-between">
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#242934] text-[#8e7cc3]">
-                  <IconUsers className="h-5 w-5" />
-                </span>
-                <span className="rounded-full border border-[#8e7cc3]/40 bg-[#8e7cc3]/12 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#8e7cc3]">
-                  Phase 2
-                </span>
-              </div>
-              <h3 className="mt-5 font-mono text-xl font-extrabold tracking-wider text-[#e5e7eb]">
+              <h2 className="text-2xl font-black tracking-tight text-[var(--ink-primary)]">
                 CO-OP
-              </h3>
-              <p className="mt-2 text-xs leading-relaxed text-[#9ca3af]">
-                Solve split or shared 9×9 variant boards side-by-side with live synced pencil marks.
+              </h2>
+              <p className="mt-1 text-xs font-medium text-[var(--ink-secondary)]">
+                Team up on linked boards
               </p>
             </div>
-            <div className="mt-6 rounded-lg border border-[#2d3340] bg-[#13161c] px-3 py-2 text-center font-mono text-[11px] font-medium text-[#9ca3af]">
-              Coming Soon — 2-Player Linked Mode
+
+            <div className="mt-6 w-full rounded-2xl border border-dashed border-[var(--border-card-lip)] bg-[var(--bg-subtle)] px-3 py-2.5 text-xs font-bold text-[var(--ink-secondary)]">
+              2-Player Bomb Mode — Coming Soon
             </div>
           </div>
 
-          {/* VS — Placeholder */}
-          <div className="flex flex-col justify-between rounded-2xl border border-[#2d3340] bg-[#171b22] p-6 opacity-75">
+          {/* 3. VS DUEL — Playful Locked Card */}
+          <div className="game-card flex flex-col items-center justify-between rounded-3xl p-6 text-center opacity-80">
+            <div className="flex w-full items-center justify-between">
+              <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-secondary)]">
+                Locked
+              </span>
+              <IconLock className="h-4 w-4 text-[var(--ink-muted)]" />
+            </div>
+
+            <div className="my-6 flex h-24 w-24 items-center justify-center rounded-3xl bg-[var(--bg-subtle)] text-[var(--accent-amber)]">
+              <IconTrophy className="h-10 w-10 opacity-75" />
+            </div>
+
             <div>
-              <div className="flex items-center justify-between">
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#242934] text-[#c99352]">
-                  <IconSwords className="h-5 w-5" />
-                </span>
-                <span className="rounded-full border border-[#c99352]/40 bg-[#c99352]/12 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#c99352]">
-                  Phase 3
-                </span>
-              </div>
-              <h3 className="mt-5 font-mono text-xl font-extrabold tracking-wider text-[#e5e7eb]">
-                VS
-              </h3>
-              <p className="mt-2 text-xs leading-relaxed text-[#9ca3af]">
-                Head-to-head race on identical seeded variant boards with live progress telemetry.
+              <h2 className="text-2xl font-black tracking-tight text-[var(--ink-primary)]">
+                VS DUEL
+              </h2>
+              <p className="mt-1 text-xs font-medium text-[var(--ink-secondary)]">
+                Race head-to-head on identical grids
               </p>
             </div>
-            <div className="mt-6 rounded-lg border border-[#2d3340] bg-[#13161c] px-3 py-2 text-center font-mono text-[11px] font-medium text-[#9ca3af]">
-              Coming Soon — Competitive Mode
+
+            <div className="mt-6 w-full rounded-2xl border border-dashed border-[var(--border-card-lip)] bg-[var(--bg-subtle)] px-3 py-2.5 text-xs font-bold text-[var(--ink-secondary)]">
+              1v1 Mode — Coming Soon
             </div>
           </div>
         </div>
@@ -368,10 +394,12 @@ export function ModeSelectScreen({ totalCompleted, totalBoards, onSelectSolo, on
 }
 
 /* -------------------------------------------------------------------------- */
-/* 4. SOLO FOLDER HUB (13 VARIANT FOLDERS)                                    */
+/* 4. SOLO PACKS — Simple Visual Folder Grid (13 Game Folders)                */
 /* -------------------------------------------------------------------------- */
 
 export function SoloHubScreen({
+  theme,
+  onToggleTheme,
   levels,
   saves,
   devMode = false,
@@ -386,58 +414,56 @@ export function SoloHubScreen({
   const handleTitleTap = useRapidTapTrigger(!devMode, () => setShowCodePrompt(true));
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#13161c]">
-      <header className="sticky top-0 z-20 border-b border-[#2d3340] bg-[#1b1f27]/95 backdrop-blur-xs">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5 px-4 py-3">
+    <div className="flex min-h-screen flex-col">
+      <header className="sticky top-0 z-20 border-b border-[var(--border-card)] bg-[var(--bg-canvas)]/95 backdrop-blur-xs">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5 px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={onBack}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#2d3340] bg-[#242934] px-2.5 py-1.5 text-xs font-semibold text-[#e5e7eb] hover:bg-[#2d3340]"
+              className="btn-soft-3d inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold"
             >
-              <IconArrowLeft className="h-3.5 w-3.5" />
+              <IconArrowLeft className="h-4 w-4" />
               <span>Modes</span>
             </button>
             <div onClick={handleTitleTap} className="select-none">
-              <h1 className="font-mono text-sm font-bold tracking-wider text-[#e5e7eb] sm:text-base">
-                SOLO VARIANT FOLDERS
+              <h1 className="text-lg font-black tracking-tight text-[var(--ink-primary)] sm:text-xl">
+                Solo Packs
               </h1>
-              <p className="hidden text-[11px] text-[#9ca3af] sm:block">
-                13 curated rule collections · Click any folder to view boards
-              </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {devMode && (
               <>
-                <span className="rounded-md border border-[#c99352]/45 bg-[#c99352]/14 px-2 py-1 font-mono text-[10px] font-bold tracking-wider text-[#c99352]">
+                <span className="font-tabular rounded-full border border-[var(--accent-coral)]/50 bg-[var(--accent-coral)]/15 px-2.5 py-1 text-[11px] font-bold text-[var(--accent-coral)]">
                   DEV MODE (#dev)
                 </span>
                 <button
                   type="button"
                   onClick={() => onOpenStudio('classic')}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#6085a8]/50 bg-[#6085a8]/18 px-3 py-1.5 text-xs font-semibold text-[#e5e7eb] transition-colors hover:bg-[#6085a8]/30"
+                  className="btn-primary-3d inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold"
                 >
-                  <IconEdit className="h-3.5 w-3.5 text-[#6085a8]" />
+                  <IconEdit className="h-3.5 w-3.5" />
                   <span>Board Studio</span>
                 </button>
                 <button
                   type="button"
                   onClick={onLockDev}
-                  className="rounded-lg border border-[#c46d64]/45 bg-[#c46d64]/12 px-2.5 py-1.5 text-xs font-semibold text-[#c46d64] transition-colors hover:bg-[#c46d64]/22"
+                  className="btn-soft-3d rounded-xl px-3 py-2 text-xs font-bold text-[var(--accent-rose)]"
                 >
                   Lock Dev
                 </button>
               </>
             )}
+            <ThemeToggleButton theme={theme} onToggle={onToggleTheme} />
             <button
               type="button"
               onClick={onOpenOptions}
               aria-label="Options"
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#2d3340] bg-[#242934] text-[#9ca3af] hover:text-[#e5e7eb]"
+              className="btn-soft-3d flex h-10 w-10 items-center justify-center rounded-xl text-[var(--ink-secondary)]"
             >
-              <IconSettings className="h-4 w-4" />
+              <IconSettings className="h-[18px] w-[18px]" />
             </button>
           </div>
         </div>
@@ -449,9 +475,9 @@ export function SoloHubScreen({
         onClose={() => setShowCodePrompt(false)}
       />
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {VARIANT_FOLDERS.map((folder, idx) => {
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {VARIANT_FOLDERS.map((folder) => {
             const boards = levels[folder.id] || [];
             const completedCount = boards.filter(
               (b) => getBoardCompletionStats(b, saves[b.id]).status === 'completed'
@@ -466,46 +492,46 @@ export function SoloHubScreen({
                 key={folder.id}
                 type="button"
                 onClick={() => onSelectFolder(folder.id)}
-                className="group flex flex-col justify-between rounded-2xl border border-[#2d3340] bg-[#1b1f27] p-4 text-left transition-all hover:border-[#4b5563] hover:bg-[#202530]"
+                className="game-card-interactive group flex flex-col justify-between rounded-2xl p-4 text-left"
               >
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <span
-                      className="flex h-10 w-10 items-center justify-center rounded-xl border"
-                      style={{
-                        borderColor: `${folder.color}48`,
-                        backgroundColor: `${folder.color}16`,
-                      }}
-                    >
-                      <VariantSymbol variantId={folder.id} size={22} />
-                    </span>
-                    <span className="font-mono text-[10px] font-semibold text-[#6b7280]">
-                      #{String(idx + 1).padStart(2, '0')}
-                    </span>
-                  </div>
+                <div className="flex items-start justify-between gap-3">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--bg-subtle)] transition-transform group-hover:scale-105">
+                    <VariantSymbol variantId={folder.id} size={26} />
+                  </span>
 
-                  <h2 className="mt-3.5 text-sm font-bold text-[#e5e7eb] group-hover:text-white">
-                    {folder.name}
-                  </h2>
-                  <p className="mt-1 text-xs leading-relaxed text-[#9ca3af]">
-                    {folder.tagline}
-                  </p>
-                </div>
-
-                <div className="mt-4 flex items-center justify-between border-t border-[#2d3340] pt-3">
                   <span
-                    className={`inline-flex items-center gap-1 font-mono text-[11px] font-semibold ${
-                      allDone ? 'text-[#5f9e7e]' : 'text-[#9ca3af]'
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-tabular text-xs font-extrabold ${
+                      allDone
+                        ? 'bg-[var(--accent-teal)] text-white'
+                        : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
                     }`}
                   >
-                    {allDone && <IconCheck className="h-3 w-3" />}
-                    {completedCount} / {boards.length} Completed
-                  </span>
-                  {inProgressCount > 0 && (
-                    <span className="rounded bg-[#6085a8]/20 px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#6085a8]">
-                      Active
+                    <span>
+                      {completedCount}/{boards.length}
                     </span>
-                  )}
+                    <IconStar
+                      filled={allDone || completedCount > 0}
+                      className={`h-3.5 w-3.5 ${
+                        allDone ? 'text-white' : 'text-[var(--accent-amber)]'
+                      }`}
+                    />
+                  </span>
+                </div>
+
+                <div className="mt-3.5">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-base font-extrabold text-[var(--ink-primary)]">
+                      {folder.shortName}
+                    </h2>
+                    {inProgressCount > 0 && (
+                      <span className="rounded-full bg-[var(--accent-coral)]/15 px-2 py-0.5 text-[10px] font-bold text-[var(--accent-coral)]">
+                        In Play
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                    {folder.tagline}
+                  </p>
                 </div>
               </button>
             );
@@ -517,10 +543,12 @@ export function SoloHubScreen({
 }
 
 /* -------------------------------------------------------------------------- */
-/* 5. FOLDER CONTENTS SCREEN (3–10 BOARDS WITH MANDATORY TAGS)                */
+/* 5. INSIDE A FOLDER — Clean Visual Level Cards                              */
 /* -------------------------------------------------------------------------- */
 
 export function FolderScreen({
+  theme,
+  onToggleTheme,
   folderId,
   boards,
   saves,
@@ -537,34 +565,28 @@ export function FolderScreen({
   const handleTitleTap = useRapidTapTrigger(!devMode, () => setShowCodePrompt(true));
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#13161c]">
-      <header className="sticky top-0 z-20 border-b border-[#2d3340] bg-[#1b1f27]/95 backdrop-blur-xs">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2.5 px-4 py-3">
+    <div className="flex min-h-screen flex-col">
+      <header className="sticky top-0 z-20 border-b border-[var(--border-card)] bg-[var(--bg-canvas)]/95 backdrop-blur-xs">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2.5 px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={onBack}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#2d3340] bg-[#242934] px-2.5 py-1.5 text-xs font-semibold text-[#e5e7eb] hover:bg-[#2d3340]"
+              className="btn-soft-3d inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold"
             >
-              <IconArrowLeft className="h-3.5 w-3.5" />
-              <span>Folders</span>
+              <IconArrowLeft className="h-4 w-4" />
+              <span>Back</span>
             </button>
             <div onClick={handleTitleTap} className="flex select-none items-center gap-2.5">
-              <span
-                className="flex h-8 w-8 items-center justify-center rounded-lg border"
-                style={{
-                  borderColor: `${folder.color}48`,
-                  backgroundColor: `${folder.color}18`,
-                }}
-              >
-                <VariantSymbol variantId={folder.id} size={18} />
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--bg-subtle)]">
+                <VariantSymbol variantId={folder.id} size={22} />
               </span>
               <div>
-                <h1 className="text-sm font-bold text-[#e5e7eb] sm:text-base">
+                <h1 className="text-base font-black tracking-tight text-[var(--ink-primary)] sm:text-lg">
                   {folder.name}
                 </h1>
-                <p className="font-mono text-[11px] text-[#9ca3af]">
-                  {boards.length} {boards.length === 1 ? 'Board' : 'Boards'} Available
+                <p className="hidden text-xs text-[var(--ink-secondary)] sm:block">
+                  {folder.tagline}
                 </p>
               </div>
             </div>
@@ -574,33 +596,35 @@ export function FolderScreen({
             <button
               type="button"
               onClick={() => onOpenRules([folder.id])}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#2d3340] bg-[#242934] px-3 py-1.5 text-xs font-semibold text-[#e5e7eb] hover:bg-[#2d3340]"
+              className="btn-soft-3d inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold"
             >
-              <IconHelp className="h-3.5 w-3.5 text-[#5c9ead]" />
-              <span>Rules</span>
+              <IconHelp className="h-4 w-4 text-[var(--accent-teal)]" />
+              <span>How to Play</span>
             </button>
+
             {devMode && (
               <>
-                <span className="hidden rounded-md border border-[#c99352]/45 bg-[#c99352]/14 px-2 py-1 font-mono text-[10px] font-bold tracking-wider text-[#c99352] sm:inline-block">
+                <span className="font-tabular hidden rounded-full border border-[var(--accent-coral)]/50 bg-[var(--accent-coral)]/15 px-2.5 py-1 text-[11px] font-bold text-[var(--accent-coral)] sm:inline-block">
                   DEV MODE (#dev)
                 </span>
                 <button
                   type="button"
                   onClick={() => onOpenStudio(folder.id)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#6085a8]/50 bg-[#6085a8]/18 px-3 py-1.5 text-xs font-semibold text-[#e5e7eb] hover:bg-[#6085a8]/30"
+                  className="btn-primary-3d inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold"
                 >
-                  <IconPlus className="h-3.5 w-3.5 text-[#6085a8]" />
+                  <IconPlus className="h-3.5 w-3.5" />
                   <span>Add / Manage Boards</span>
                 </button>
                 <button
                   type="button"
                   onClick={onLockDev}
-                  className="rounded-lg border border-[#c46d64]/45 bg-[#c46d64]/12 px-2.5 py-1.5 text-xs font-semibold text-[#c46d64] transition-colors hover:bg-[#c46d64]/22"
+                  className="btn-soft-3d rounded-xl px-3 py-2 text-xs font-bold text-[var(--accent-rose)]"
                 >
                   Lock Dev
                 </button>
               </>
             )}
+            <ThemeToggleButton theme={theme} onToggle={onToggleTheme} />
           </div>
         </div>
       </header>
@@ -611,111 +635,85 @@ export function FolderScreen({
         onClose={() => setShowCodePrompt(false)}
       />
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
-        {/* Rule Explanation Banner */}
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#2d3340] bg-[#1b1f27] px-4 py-3.5">
-          <div className="flex items-center gap-3">
-            <span
-              className="h-8 w-1 rounded-full"
-              style={{ backgroundColor: folder.color }}
-            />
-            <div>
-              <div className="text-xs font-semibold text-[#e5e7eb]">{folder.tagline}</div>
-              <div className="mt-0.5 text-[11px] text-[#9ca3af]">{folder.diagramNote}</div>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => onOpenRules([folder.id])}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#373f51] bg-[#242934] px-2.5 py-1.5 text-xs font-medium text-[#e5e7eb] hover:bg-[#2d3340]"
-          >
-            <IconHelp className="h-3.5 w-3.5" />
-            <span>Visual Diagram</span>
-          </button>
-        </div>
-
-        {/* Boards Grid (3–10 boards) */}
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {boards.map((board, index) => {
+          {boards.map((board) => {
             const stats = getBoardCompletionStats(board, saves[board.id]);
-            const diffMeta = DIFFICULTY_META[board.difficulty] || DIFFICULTY_META.Medium;
+            const diffStyle = DIFF_STYLE[board.difficulty] || DIFF_STYLE.Medium;
             const activeTags =
               Array.isArray(board.tags) && board.tags.length > 0
                 ? board.tags
                 : detectActiveVariantTags(board.variants);
-
-            let statusLabel = 'Not Started';
-            let statusClass = 'border-[#2d3340] bg-[#13161c] text-[#9ca3af]';
-            if (stats.status === 'completed') {
-              statusLabel = 'Completed';
-              statusClass = 'border-[#5f9e7e]/45 bg-[#5f9e7e]/15 text-[#5f9e7e]';
-            } else if (stats.status === 'in_progress') {
-              statusLabel = `In Progress (${stats.percent}%)`;
-              statusClass = 'border-[#6085a8]/45 bg-[#6085a8]/18 text-[#e5e7eb]';
-            }
 
             return (
               <button
                 key={board.id}
                 type="button"
                 onClick={() => onOpenBoard(folder.id, board.id)}
-                className="group flex flex-col justify-between rounded-2xl border border-[#2d3340] bg-[#1b1f27] p-4 text-left transition-all hover:border-[#6085a8]/70 hover:bg-[#202530]"
+                className="game-card-interactive group flex flex-col justify-between rounded-2xl p-5 text-left"
               >
                 <div>
-                  {/* Board Number & Title */}
+                  {/* Top Row: Mode Symbol Icon(s) + Difficulty Badge */}
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#6b7280]">
-                        Board {String(index + 1).padStart(2, '0')}
-                      </span>
-                      <h3 className="mt-0.5 text-base font-bold text-[#e5e7eb] group-hover:text-white">
-                        {board.title}
-                      </h3>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {activeTags.map((tagId) => (
+                        <span
+                          key={tagId}
+                          title={VARIANT_MAP[tagId]?.name || tagId}
+                          className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--bg-subtle)]"
+                        >
+                          <VariantSymbol variantId={tagId} size={18} />
+                        </span>
+                      ))}
                     </div>
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#242934] text-[#9ca3af] transition-colors group-hover:bg-[#6085a8] group-hover:text-[#13161c]">
-                      <IconPlay className="h-3.5 w-3.5" />
-                    </span>
-                  </div>
 
-                  {/* Mandatory Tag 1: Mode Symbol Tag(s) */}
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {activeTags.map((tagId) => (
-                      <ModeTagBadge key={tagId} variantId={tagId} compact />
-                    ))}
-                  </div>
-
-                  {/* Mandatory Tag 2 (Difficulty) & Tag 3 (Estimated Time) */}
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
                     <span
-                      style={{
-                        color: diffMeta.color,
-                        backgroundColor: diffMeta.bg,
-                        borderColor: diffMeta.border,
-                      }}
-                      className="rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+                      style={diffStyle}
+                      className="rounded-full border px-2.5 py-0.5 text-xs font-bold"
                     >
-                      {diffMeta.label}
+                      {board.difficulty || 'Medium'}
                     </span>
+                  </div>
 
-                    <span className="inline-flex items-center gap-1 rounded-md border border-[#2d3340] bg-[#13161c] px-2 py-0.5 font-mono text-[11px] text-[#9ca3af]">
-                      <IconClock className="h-3 w-3 text-[#6b7280]" />
-                      {board.estTime || '~5 min'}
-                    </span>
+                  {/* Board Name + Est. Time */}
+                  <h2 className="mt-4 text-lg font-extrabold text-[var(--ink-primary)]">
+                    {board.title}
+                  </h2>
+
+                  <div className="mt-1.5 inline-flex items-center gap-1.5 font-tabular text-xs font-semibold text-[var(--ink-secondary)]">
+                    <IconClock className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
+                    <span>{board.estTime || '~5 min'}</span>
                   </div>
                 </div>
 
-                {/* Mandatory Tag 4: Save Status Badge + Elapsed Timer */}
-                <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#2d3340] pt-3">
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${statusClass}`}
-                  >
-                    {stats.status === 'completed' && <IconCheck className="h-3 w-3" />}
-                    {statusLabel}
-                  </span>
+                {/* Play / Resume / Cleared Action Strip */}
+                <div className="mt-5 flex items-center justify-between border-t border-[var(--border-card)] pt-3.5">
+                  {stats.status === 'completed' ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-teal)]/15 px-3 py-1 text-xs font-extrabold text-[var(--accent-teal)]">
+                      <span>Cleared</span>
+                      <IconStar filled className="h-3.5 w-3.5" />
+                    </span>
+                  ) : stats.status === 'in_progress' ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-coral)]/15 px-3 py-1 font-tabular text-xs font-extrabold text-[var(--accent-coral)]">
+                      <span>Resume • {formatDuration(stats.elapsedSeconds)}</span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-xs font-extrabold text-[var(--ink-primary)] transition-colors group-hover:bg-[var(--accent-coral)] group-hover:text-white">
+                      <IconPlay className="h-3 w-3" />
+                      <span>Play</span>
+                    </span>
+                  )}
 
-                  <span className="font-mono text-[11px] text-[#9ca3af]">
-                    {stats.elapsedSeconds > 0 ? formatDuration(stats.elapsedSeconds) : '00:00'}
-                  </span>
+                  {stats.status === 'in_progress' && (
+                    <span className="font-tabular text-xs font-bold text-[var(--ink-secondary)]">
+                      {stats.percent}%
+                    </span>
+                  )}
+                  {stats.status === 'completed' && (
+                    <span className="font-tabular text-xs font-semibold text-[var(--ink-secondary)]">
+                      {formatDuration(stats.elapsedSeconds)}
+                    </span>
+                  )}
                 </div>
               </button>
             );

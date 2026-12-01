@@ -11,10 +11,9 @@ import { SudokuCell } from './SudokuCell.jsx';
 import { VariantOverlay } from './VariantOverlay.jsx';
 
 /**
- * Modular 9×9 Editorial Dark Sudoku Board
- * - Optional A–I / 1–9 coordinates
- * - Outer margin slots for Sandwich row/col clues
- * - Dual-layer SVG VariantOverlay (`viewBox="0 0 900 900"`)
+ * Physical Tactile 9×9 Puzzle Board
+ * Supports both Warm Cream Light Mode and Cozy Midnight Dark Mode,
+ * A–I / 1–9 coordinates, outer Sandwich clues, and dual-layer SVG variants.
  */
 export function SudokuBoard({
   values,
@@ -38,7 +37,7 @@ export function SudokuBoard({
     if (!boardShakeSeq) return undefined;
     setIsShaking(false);
     const raf = window.requestAnimationFrame(() => setIsShaking(true));
-    const timer = window.setTimeout(() => setIsShaking(false), 360);
+    const timer = window.setTimeout(() => setIsShaking(false), 320);
     return () => {
       window.cancelAnimationFrame(raf);
       window.clearTimeout(timer);
@@ -58,38 +57,40 @@ export function SudokuBoard({
 
   const clearBannerText = useMemo(() => {
     if (!unitPulse?.labels?.length) return null;
-    return `${unitPulse.labels.join(' + ')} COMPLETE`;
+    const labelMap = { ROW: 'Row', COL: 'Column', BOX: 'Box' };
+    return `${unitPulse.labels.map((l) => labelMap[l] || l).join(' + ')} Clear!`;
   }, [unitPulse]);
 
-  const leftColWidth = hasSandwichRows && showCoords
-    ? 'grid-cols-[42px_1fr] sm:grid-cols-[48px_1fr]'
-    : hasSandwichRows
-      ? 'grid-cols-[26px_1fr] sm:grid-cols-[30px_1fr]'
-      : showCoords
-        ? 'grid-cols-[18px_1fr] sm:grid-cols-[22px_1fr]'
-        : 'grid-cols-[1fr]';
+  const leftColWidth =
+    hasSandwichRows && showCoords
+      ? 'grid-cols-[44px_1fr] sm:grid-cols-[48px_1fr]'
+      : hasSandwichRows
+        ? 'grid-cols-[26px_1fr] sm:grid-cols-[30px_1fr]'
+        : showCoords
+          ? 'grid-cols-[18px_1fr] sm:grid-cols-[22px_1fr]'
+          : 'grid-cols-[1fr]';
 
   return (
-    <div className="relative mx-auto w-full max-w-[540px] select-none">
+    <div className="relative mx-auto w-full max-w-[560px] select-none">
       {clearBannerText && (
         <div
           key={`banner-${unitPulse.seq}`}
-          className="animate-clear-banner pointer-events-none absolute -top-3 left-1/2 z-30 whitespace-nowrap rounded-full border border-[#5f9e7e]/60 bg-[#1b1f27] px-3 py-1 font-mono text-[11px] font-semibold tracking-widest text-[#5f9e7e] shadow-lg"
+          className="animate-clear-banner pointer-events-none absolute -top-3.5 left-1/2 z-30 whitespace-nowrap rounded-full border border-[var(--accent-teal)] bg-[var(--accent-teal)] px-3.5 py-1 text-xs font-bold tracking-wide text-white shadow-md"
         >
           {clearBannerText}
         </div>
       )}
 
       <div
-        className={`rounded-2xl border border-[#2d3340] bg-[#1b1f27] p-2.5 shadow-xl sm:p-3.5 ${
+        style={{ boxShadow: 'var(--shadow-board)' }}
+        className={`game-card rounded-2xl p-2.5 sm:p-4 ${
           isShaking ? 'animate-board-shake' : ''
         }`}
       >
         <div className={`grid gap-x-1.5 gap-y-1 ${leftColWidth}`}>
-          {/* Top-left corner spacer */}
           {showLeftGutter && showTopGutter && <div aria-hidden="true" />}
 
-          {/* Top gutter: 1–9 coordinates + Sandwich Column Clues */}
+          {/* Top Gutter: 1–9 Coordinates + Sandwich Col Clues */}
           {showTopGutter && (
             <div className="grid grid-cols-9 items-end gap-0.5">
               {COL_LABELS.map((label, colIdx) => {
@@ -99,8 +100,10 @@ export function SudokuBoard({
                   <div key={label} className="flex flex-col items-center justify-end gap-0.5 pb-0.5">
                     {showCoords && (
                       <span
-                        className={`font-mono text-[10px] font-semibold leading-none sm:text-[11px] ${
-                          colIdx === selectedCol ? 'text-[#e5e7eb]' : 'text-[#6b7280]'
+                        className={`font-tabular text-[10px] font-bold leading-none sm:text-[11px] ${
+                          colIdx === selectedCol
+                            ? 'text-[var(--accent-coral)]'
+                            : 'text-[var(--ink-muted)]'
                         }`}
                       >
                         {label}
@@ -112,16 +115,32 @@ export function SudokuBoard({
                           type="button"
                           onClick={() => onClickSandwichCol(colIdx)}
                           title={`Set Sandwich clue for column ${label}`}
-                          className={`min-w-[20px] rounded px-1 py-0.5 font-mono text-[10px] font-bold leading-none transition-colors ${
+                          style={
                             hasClue
-                              ? 'border border-[#c46d64]/60 bg-[#c46d64]/20 text-[#e5e7eb]'
-                              : 'border border-dashed border-[#3d4556] bg-[#13161c] text-[#6b7280] hover:border-[#c46d64]'
+                              ? {
+                                  backgroundColor: 'var(--v-sandwich-bg)',
+                                  borderColor: 'var(--v-sandwich-border)',
+                                  color: 'var(--v-sandwich-text)',
+                                }
+                              : undefined
+                          }
+                          className={`font-tabular min-w-[22px] rounded-md border px-1 py-0.5 text-[10px] font-bold leading-none transition-colors ${
+                            hasClue
+                              ? ''
+                              : 'border-dashed border-[var(--border-card-lip)] bg-[var(--bg-subtle)] text-[var(--ink-muted)] hover:border-[var(--accent-coral)]'
                           }`}
                         >
                           {hasClue ? clue : '+'}
                         </button>
                       ) : hasClue ? (
-                        <span className="min-w-[20px] rounded border border-[#c46d64]/45 bg-[#c46d64]/16 px-1 py-0.5 text-center font-mono text-[10px] font-bold leading-none text-[#e5e7eb] sm:text-[11px]">
+                        <span
+                          style={{
+                            backgroundColor: 'var(--v-sandwich-bg)',
+                            borderColor: 'var(--v-sandwich-border)',
+                            color: 'var(--v-sandwich-text)',
+                          }}
+                          className="font-tabular min-w-[22px] rounded-md border px-1 py-0.5 text-center text-[10px] font-bold leading-none sm:text-[11px]"
+                        >
                           {clue}
                         </span>
                       ) : (
@@ -133,7 +152,7 @@ export function SudokuBoard({
             </div>
           )}
 
-          {/* Left gutter: A–I coordinates + Sandwich Row Clues */}
+          {/* Left Gutter: A–I Coordinates + Sandwich Row Clues */}
           {showLeftGutter && (
             <div className="grid grid-rows-9 items-center">
               {ROW_LABELS.map((label, rowIdx) => {
@@ -143,8 +162,10 @@ export function SudokuBoard({
                   <div key={label} className="flex items-center justify-end gap-1 pr-0.5">
                     {showCoords && (
                       <span
-                        className={`font-mono text-[10px] font-semibold leading-none sm:text-[11px] ${
-                          rowIdx === selectedRow ? 'text-[#e5e7eb]' : 'text-[#6b7280]'
+                        className={`font-tabular text-[10px] font-bold leading-none sm:text-[11px] ${
+                          rowIdx === selectedRow
+                            ? 'text-[var(--accent-coral)]'
+                            : 'text-[var(--ink-muted)]'
                         }`}
                       >
                         {label}
@@ -156,20 +177,36 @@ export function SudokuBoard({
                           type="button"
                           onClick={() => onClickSandwichRow(rowIdx)}
                           title={`Set Sandwich clue for row ${label}`}
-                          className={`min-w-[20px] rounded px-1 py-0.5 font-mono text-[10px] font-bold leading-none transition-colors ${
+                          style={
                             hasClue
-                              ? 'border border-[#c46d64]/60 bg-[#c46d64]/20 text-[#e5e7eb]'
-                              : 'border border-dashed border-[#3d4556] bg-[#13161c] text-[#6b7280] hover:border-[#c46d64]'
+                              ? {
+                                  backgroundColor: 'var(--v-sandwich-bg)',
+                                  borderColor: 'var(--v-sandwich-border)',
+                                  color: 'var(--v-sandwich-text)',
+                                }
+                              : undefined
+                          }
+                          className={`font-tabular min-w-[22px] rounded-md border px-1 py-0.5 text-[10px] font-bold leading-none transition-colors ${
+                            hasClue
+                              ? ''
+                              : 'border-dashed border-[var(--border-card-lip)] bg-[var(--bg-subtle)] text-[var(--ink-muted)] hover:border-[var(--accent-coral)]'
                           }`}
                         >
                           {hasClue ? clue : '+'}
                         </button>
                       ) : hasClue ? (
-                        <span className="min-w-[20px] rounded border border-[#c46d64]/45 bg-[#c46d64]/16 px-1 py-0.5 text-center font-mono text-[10px] font-bold leading-none text-[#e5e7eb] sm:text-[11px]">
+                        <span
+                          style={{
+                            backgroundColor: 'var(--v-sandwich-bg)',
+                            borderColor: 'var(--v-sandwich-border)',
+                            color: 'var(--v-sandwich-text)',
+                          }}
+                          className="font-tabular min-w-[22px] rounded-md border px-1 py-0.5 text-center text-[10px] font-bold leading-none sm:text-[11px]"
+                        >
                           {clue}
                         </span>
                       ) : (
-                        <span className="w-[20px]" />
+                        <span className="w-[22px]" />
                       ))}
                   </div>
                 );
@@ -177,22 +214,8 @@ export function SudokuBoard({
             </div>
           )}
 
-          {/* 9×9 Grid Container with Under & Over SVG Variant Overlays */}
-          <div className="relative aspect-square w-full overflow-hidden rounded-lg border-2 border-[#9ca3af]/85 bg-[#161a21]">
-            {/* Subtle 3×3 checkerboard backdrop */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 z-0 grid grid-cols-3 grid-rows-3"
-            >
-              {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((box) => (
-                <div
-                  key={box}
-                  className={box % 2 === 1 ? 'bg-[#1b1f27]' : 'bg-[#151820]'}
-                />
-              ))}
-            </div>
-
-            {/* Under-digit SVG Variants (Parity, Thermo, Palindrome, Between, Whispers, Zipper, Arrow) */}
+          {/* Crisp Framed 9×9 Board */}
+          <div className="relative aspect-square w-full overflow-hidden rounded-xl border-2 border-[var(--border-subgrid)] bg-[var(--bg-board)]">
             <VariantOverlay
               variants={v}
               layer="under"
@@ -200,7 +223,6 @@ export function SudokuBoard({
               draftCage={draftCage}
             />
 
-            {/* 81 Interactive Sudoku Cells */}
             <div
               role="grid"
               aria-label="9 by 9 Sudoku board"
@@ -220,7 +242,7 @@ export function SudokuBoard({
 
                 const isMistakeHere = mistakeFlash && mistakeFlash.index === idx;
                 const waveStep = unitPulse?.waveMap?.[idx];
-                const pulseDelayMs = waveStep !== undefined ? waveStep * 38 : null;
+                const pulseDelayMs = waveStep !== undefined ? waveStep * 36 : null;
 
                 return (
                   <SudokuCell
@@ -243,7 +265,6 @@ export function SudokuBoard({
               })}
             </div>
 
-            {/* Over-border SVG Variants (Killer Cages, Kropki Dots, XV Labels) */}
             <VariantOverlay variants={v} layer="over" />
           </div>
         </div>

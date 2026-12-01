@@ -21,31 +21,29 @@ export const SudokuCell = memo(function SudokuCell({
   const row = getRow(index);
   const col = getCol(index);
 
-  // Thin borders (#6b7280 muted) vs crisp 3x3 subgrid dividers (#9ca3af)
+  // Thin warm borders (#d6d1c4 light / #363c4c dark) vs crisp 3x3 subgrid dividers (#4a4e5a light / #959cad dark)
   const rightBorder =
     col === 8
       ? ''
       : col === 2 || col === 5
-        ? 'border-r-2 border-r-[#9ca3af]/85'
-        : 'border-r border-r-[#6b7280]/40';
+        ? 'border-r-2 border-r-[var(--border-subgrid)]'
+        : 'border-r border-r-[var(--border-cell)]';
 
   const bottomBorder =
     row === 8
       ? ''
       : row === 2 || row === 5
-        ? 'border-b-2 border-b-[#9ca3af]/85'
-        : 'border-b border-b-[#6b7280]/40';
+        ? 'border-b-2 border-b-[var(--border-subgrid)]'
+        : 'border-b border-b-[var(--border-cell)]';
 
-  // Subtle highlight tints (transparent enough that SVG under-layer remains crystal clear!)
-  let highlightBg = 'bg-transparent';
-  if (isPeer) {
-    highlightBg = 'bg-[#e5e7eb]/[0.045]';
-  }
-  if (isSameDigit) {
-    highlightBg = 'bg-[#6085a8]/25';
-  }
+  // Soft translucent highlight fills so SVG under-layer remains crystal clear
+  let cellStyle = undefined;
   if (isSelected) {
-    highlightBg = 'bg-[#6085a8]/32';
+    cellStyle = { backgroundColor: 'color-mix(in srgb, var(--bg-selected) 88%, transparent)' };
+  } else if (isSameDigit) {
+    cellStyle = { backgroundColor: 'color-mix(in srgb, var(--bg-same) 84%, transparent)' };
+  } else if (isPeer) {
+    cellStyle = { backgroundColor: 'color-mix(in srgb, var(--bg-peer) 76%, transparent)' };
   }
 
   const showMistake = mistakeDigit !== null;
@@ -54,17 +52,18 @@ export const SudokuCell = memo(function SudokuCell({
     <button
       type="button"
       onClick={() => onSelect(index)}
+      style={cellStyle}
       data-cell-index={index}
       data-coord={formatCoord(index)}
       aria-label={`Cell ${formatCoord(index)}${value ? `, value ${value}` : ', empty'}${isGiven ? ', given' : ''}`}
       aria-selected={isSelected}
-      className={`relative z-[3] flex aspect-square w-full select-none items-center justify-center p-0 transition-colors duration-100 focus:outline-none ${rightBorder} ${bottomBorder} ${highlightBg} ${
+      className={`relative z-[3] flex aspect-square w-full select-none items-center justify-center p-0 transition-colors duration-75 focus:outline-none ${rightBorder} ${bottomBorder} ${
         isSelected
-          ? 'z-[5] ring-2 ring-inset ring-[#6085a8]'
-          : 'hover:bg-[#e5e7eb]/[0.06]'
+          ? 'z-[5] ring-2 ring-inset ring-[var(--accent-coral)]'
+          : 'hover:bg-[var(--bg-peer)]/55'
       }`}
     >
-      {/* Subtle sage completion wave */}
+      {/* Joyful sage-teal celebration wave */}
       {pulseDelayMs !== null && (
         <span
           key={`pulse-${pulseSeq}`}
@@ -73,31 +72,31 @@ export const SudokuCell = memo(function SudokuCell({
         />
       )}
 
-      {/* Calm terracotta mistake flash */}
+      {/* Soft rose mistake flash */}
       {showMistake && (
         <span
           key={`mistake-${mistakeSeq}`}
-          className="animate-mistake-flash pointer-events-none absolute inset-0 z-[6] flex items-center justify-center text-xl font-bold text-[#c46d64] sm:text-2xl md:text-[1.65rem]"
+          className="animate-mistake-flash font-tabular pointer-events-none absolute inset-0 z-[6] flex items-center justify-center text-xl font-bold text-[var(--accent-rose)] sm:text-2xl md:text-[1.75rem]"
         >
           {mistakeDigit}
         </span>
       )}
 
-      {/* Main Digit: Soft off-white (#e5e7eb) for Givens, Muted steel-blue (#6085a8) for Player */}
+      {/* Main Digit: Deep Charcoal Givens vs Rich Cobalt Player Digits */}
       {!showMistake && value !== 0 && (
         <span
           key={`val-${value}-${isGiven ? 'g' : 'p'}`}
-          className={`relative z-[4] leading-none tabular-nums ${
+          className={`font-tabular relative z-[4] leading-none ${
             isGiven
-              ? 'text-xl font-bold text-[#e5e7eb] sm:text-2xl md:text-[1.65rem]'
-              : 'animate-digit-pop text-xl font-semibold text-[#6085a8] sm:text-2xl md:text-[1.65rem]'
+              ? 'text-xl font-bold text-[var(--ink-primary)] sm:text-2xl md:text-[1.75rem]'
+              : 'animate-digit-pop text-xl font-bold text-[var(--ink-player)] sm:text-2xl md:text-[1.75rem]'
           }`}
         >
           {value}
         </span>
       )}
 
-      {/* 3x3 Pencil Marks micro-grid */}
+      {/* 3x3 Pencil Marks */}
       {!showMistake && value === 0 && notes.length > 0 && (
         <div className="relative z-[4] grid h-full w-full grid-cols-3 grid-rows-3 p-[2px] sm:p-[3px]">
           {NOTE_DIGITS.map((d) => {
@@ -106,11 +105,11 @@ export const SudokuCell = memo(function SudokuCell({
             return (
               <span
                 key={d}
-                className={`flex items-center justify-center font-mono text-[9px] leading-none sm:text-[10px] md:text-[11px] ${
+                className={`font-tabular flex items-center justify-center text-[9px] leading-none sm:text-[10px] md:text-[11px] ${
                   isMatching
-                    ? 'rounded-[2px] bg-[#5c9ead]/28 font-bold text-[#e5e7eb]'
+                    ? 'rounded-[3px] bg-[var(--accent-coral)]/22 font-bold text-[var(--ink-primary)]'
                     : active
-                      ? 'font-medium text-[#9ca3af]'
+                      ? 'font-semibold text-[var(--ink-note)]'
                       : 'text-transparent'
                 }`}
               >

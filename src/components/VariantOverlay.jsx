@@ -4,11 +4,8 @@ import { normalizeVariants } from '../engine/variantEngine.js';
 
 /**
  * Pure SVG Variant Overlay (`viewBox="0 0 900 900"`).
- * Cell (r, c) center is (c * 100 + 50, r * 100 + 50).
- *
- * Supports two clean visual layers:
- * - `layer="under"`: Parity shapes, Thermos, Palindromes, Between Lines, Whispers, Zippers, Arrows (behind digits)
- * - `layer="over"`: Killer Cages + sum badges, Kropki Dots, XV labels (above cell borders)
+ * Uses theme-adaptive CSS variables so every variant has crisp contrast
+ * in both Warm Cream Light Mode and Cozy Midnight Dark Mode.
  */
 
 const cx = (idx) => getCol(idx) * 100 + 50;
@@ -18,9 +15,6 @@ function pointsString(line) {
   return line.map((idx) => `${cx(idx)},${cy(idx)}`).join(' ');
 }
 
-/**
- * Shortens start/end of a polyline so lines meet circle perimeters cleanly (Arrows & Between Lines).
- */
 function buildTrimmedPath(line, trimStart = 0, trimEnd = 0) {
   if (line.length < 2) return '';
   const pts = line.map((idx) => ({ x: cx(idx), y: cy(idx) }));
@@ -64,7 +58,7 @@ function buildArrowHead(line) {
   const tipX = x2 - ux * 12;
   const tipY = y2 - uy * 12;
   const wingLen = 20;
-  const spread = 0.55; // radians ~31deg
+  const spread = 0.55;
 
   const cos = Math.cos(spread);
   const sin = Math.sin(spread);
@@ -76,9 +70,6 @@ function buildArrowHead(line) {
   return `M ${lx.toFixed(1)} ${ly.toFixed(1)} L ${tipX.toFixed(1)} ${tipY.toFixed(1)} L ${rx.toFixed(1)} ${ry.toFixed(1)}`;
 }
 
-/**
- * Generates clean inset dashed border segments for a Killer Cage.
- */
 function buildKillerCageSegments(cells) {
   const cellSet = new Set(cells);
   const inset = 8;
@@ -96,36 +87,16 @@ function buildKillerCageSegments(cells) {
     const hasRight = c < 8 && cellSet.has(r * 9 + (c + 1));
 
     if (!hasTop) {
-      segments.push([
-        hasLeft ? x0 : x0 + inset,
-        y0 + inset,
-        hasRight ? x0 + 100 : x0 + 100 - inset,
-        y0 + inset,
-      ]);
+      segments.push([hasLeft ? x0 : x0 + inset, y0 + inset, hasRight ? x0 + 100 : x0 + 100 - inset, y0 + inset]);
     }
     if (!hasBottom) {
-      segments.push([
-        hasLeft ? x0 : x0 + inset,
-        y0 + 100 - inset,
-        hasRight ? x0 + 100 : x0 + 100 - inset,
-        y0 + 100 - inset,
-      ]);
+      segments.push([hasLeft ? x0 : x0 + inset, y0 + 100 - inset, hasRight ? x0 + 100 : x0 + 100 - inset, y0 + 100 - inset]);
     }
     if (!hasLeft) {
-      segments.push([
-        x0 + inset,
-        hasTop ? y0 : y0 + inset,
-        x0 + inset,
-        hasBottom ? y0 + 100 : y0 + 100 - inset,
-      ]);
+      segments.push([x0 + inset, hasTop ? y0 : y0 + inset, x0 + inset, hasBottom ? y0 + 100 : y0 + 100 - inset]);
     }
     if (!hasRight) {
-      segments.push([
-        x0 + 100 - inset,
-        hasTop ? y0 : y0 + inset,
-        x0 + 100 - inset,
-        hasBottom ? y0 + 100 : y0 + 100 - inset,
-      ]);
+      segments.push([x0 + 100 - inset, hasTop ? y0 : y0 + inset, x0 + 100 - inset, hasBottom ? y0 + 100 : y0 + 100 - inset]);
     }
   }
 
@@ -151,12 +122,12 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
               y={cy(idx) - 32}
               width="64"
               height="64"
-              rx="10"
-              fill="#5f9e7e"
-              fillOpacity="0.18"
-              stroke="#5f9e7e"
-              strokeOpacity="0.48"
-              strokeWidth="2.5"
+              rx="12"
+              fill="var(--v-even)"
+              fillOpacity="0.2"
+              stroke="var(--v-even)"
+              strokeOpacity="0.55"
+              strokeWidth="2.8"
             />
           ))}
           {v.parity.odd.map((idx) => (
@@ -165,11 +136,11 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
               cx={cx(idx)}
               cy={cy(idx)}
               r="33"
-              fill="#8e7cc3"
-              fillOpacity="0.18"
-              stroke="#8e7cc3"
-              strokeOpacity="0.48"
-              strokeWidth="2.5"
+              fill="var(--v-odd)"
+              fillOpacity="0.2"
+              stroke="var(--v-odd)"
+              strokeOpacity="0.55"
+              strokeWidth="2.8"
             />
           ))}
 
@@ -179,9 +150,9 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
               <polyline
                 points={pointsString(line)}
                 fill="none"
-                stroke="#5c9ead"
+                stroke="var(--v-thermo)"
                 strokeOpacity="0.34"
-                strokeWidth="18"
+                strokeWidth="19"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
@@ -189,10 +160,10 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
                 cx={cx(line[0])}
                 cy={cy(line[0])}
                 r="33"
-                fill="#5c9ead"
+                fill="var(--v-thermo)"
                 fillOpacity="0.28"
-                stroke="#5c9ead"
-                strokeOpacity="0.58"
+                stroke="var(--v-thermo)"
+                strokeOpacity="0.65"
                 strokeWidth="3"
               />
             </g>
@@ -204,9 +175,9 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
               key={`pal-${i}`}
               points={pointsString(line)}
               fill="none"
-              stroke="#8e7cc3"
+              stroke="var(--v-palindrome)"
               strokeOpacity="0.38"
-              strokeWidth="13"
+              strokeWidth="14"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
@@ -218,9 +189,9 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
               key={`whisp-${i}`}
               points={pointsString(line)}
               fill="none"
-              stroke="#5f9e7e"
-              strokeOpacity="0.42"
-              strokeWidth="13"
+              stroke="var(--v-whispers)"
+              strokeOpacity="0.4"
+              strokeWidth="14"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
@@ -236,8 +207,8 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
                 <path
                   d={buildTrimmedPath(line, 33, 33)}
                   fill="none"
-                  stroke="#c99352"
-                  strokeOpacity="0.5"
+                  stroke="var(--v-between)"
+                  strokeOpacity="0.55"
                   strokeWidth="8"
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -246,20 +217,20 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
                   cx={cx(first)}
                   cy={cy(first)}
                   r="33"
-                  fill="#c99352"
-                  fillOpacity="0.1"
-                  stroke="#c99352"
-                  strokeOpacity="0.72"
+                  fill="var(--v-between)"
+                  fillOpacity="0.14"
+                  stroke="var(--v-between)"
+                  strokeOpacity="0.78"
                   strokeWidth="4.5"
                 />
                 <circle
                   cx={cx(last)}
                   cy={cy(last)}
                   r="33"
-                  fill="#c99352"
-                  fillOpacity="0.1"
-                  stroke="#c99352"
-                  strokeOpacity="0.72"
+                  fill="var(--v-between)"
+                  fillOpacity="0.14"
+                  stroke="var(--v-between)"
+                  strokeOpacity="0.78"
                   strokeWidth="4.5"
                 />
               </g>
@@ -277,7 +248,7 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
                 <polyline
                   points={pointsString(line)}
                   fill="none"
-                  stroke="#c46d64"
+                  stroke="var(--v-zipper)"
                   strokeOpacity="0.42"
                   strokeWidth="11"
                   strokeLinecap="round"
@@ -285,10 +256,10 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
                 />
                 <polygon
                   points={`${mx},${my - 28} ${mx + 28},${my} ${mx},${my + 28} ${mx - 28},${my}`}
-                  fill="#c46d64"
+                  fill="var(--v-zipper)"
                   fillOpacity="0.22"
-                  stroke="#c46d64"
-                  strokeOpacity="0.65"
+                  stroke="var(--v-zipper)"
+                  strokeOpacity="0.7"
                   strokeWidth="3"
                 />
               </g>
@@ -304,27 +275,27 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
                   cx={cx(line[0])}
                   cy={cy(line[0])}
                   r="33"
-                  fill="#5c9ead"
-                  fillOpacity="0.1"
-                  stroke="#5c9ead"
-                  strokeOpacity="0.72"
+                  fill="var(--v-arrow)"
+                  fillOpacity="0.12"
+                  stroke="var(--v-arrow)"
+                  strokeOpacity="0.75"
                   strokeWidth="4.5"
                 />
                 <path
                   d={buildTrimmedPath(line, 33, 12)}
                   fill="none"
-                  stroke="#5c9ead"
-                  strokeOpacity="0.66"
-                  strokeWidth="6"
+                  stroke="var(--v-arrow)"
+                  strokeOpacity="0.68"
+                  strokeWidth="6.5"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
                 <path
                   d={buildArrowHead(line)}
                   fill="none"
-                  stroke="#5c9ead"
-                  strokeOpacity="0.78"
-                  strokeWidth="6"
+                  stroke="var(--v-arrow)"
+                  strokeOpacity="0.82"
+                  strokeWidth="6.5"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -339,8 +310,8 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
                 <polyline
                   points={pointsString(draftLine)}
                   fill="none"
-                  stroke="#e5e7eb"
-                  strokeOpacity="0.6"
+                  stroke="var(--accent-coral)"
+                  strokeOpacity="0.65"
                   strokeWidth="10"
                   strokeDasharray="10 8"
                   strokeLinecap="round"
@@ -353,16 +324,16 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
                   cx={cx(idx)}
                   cy={cy(idx)}
                   r={pos === 0 ? 18 : 11}
-                  fill="#e5e7eb"
-                  fillOpacity="0.35"
-                  stroke="#e5e7eb"
+                  fill="var(--accent-coral)"
+                  fillOpacity="0.3"
+                  stroke="var(--accent-coral)"
                   strokeWidth="3"
                 />
               ))}
             </g>
           )}
 
-          {/* Studio Draft Killer Cage Preview */}
+          {/* Studio Draft Cage Preview */}
           {draftCage &&
             draftCage.map((idx) => (
               <rect
@@ -371,10 +342,10 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
                 y={getRow(idx) * 100 + 8}
                 width="84"
                 height="84"
-                rx="6"
-                fill="#c99352"
+                rx="8"
+                fill="var(--v-killer)"
                 fillOpacity="0.2"
-                stroke="#c99352"
+                stroke="var(--v-killer)"
                 strokeWidth="3"
                 strokeDasharray="6 4"
               />
@@ -410,9 +381,9 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
                   y1={y1}
                   x2={x2}
                   y2={y2}
-                  stroke="#c99352"
-                  strokeOpacity="0.72"
-                  strokeWidth="2.4"
+                  stroke="var(--v-killer)"
+                  strokeOpacity="0.82"
+                  strokeWidth="2.6"
                   strokeDasharray="6 5"
                   strokeLinecap="round"
                 />
@@ -423,15 +394,15 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
                 width={String(cage.sum).length > 1 ? 30 : 21}
                 height="20"
                 rx="4"
-                fill="#13161c"
-                fillOpacity="0.92"
+                fill="var(--bg-board)"
+                fillOpacity="0.94"
               />
               <text
                 x={anchorX + (String(cage.sum).length > 1 ? 15 : 10.5)}
                 y={anchorY + 11}
-                fill="#c99352"
+                fill="var(--v-killer)"
                 fontSize="16"
-                fontWeight="700"
+                fontWeight="800"
                 fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
                 textAnchor="middle"
                 dominantBaseline="central"
@@ -452,10 +423,10 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
               key={`kropki-${i}`}
               cx={mx}
               cy={my}
-              r="10.5"
-              fill={isWhite ? '#e5e7eb' : '#13161c'}
-              stroke={isWhite ? '#13161c' : '#e5e7eb'}
-              strokeWidth="2.6"
+              r="11"
+              fill={isWhite ? 'var(--v-kropki-w-fill)' : 'var(--v-kropki-b-fill)'}
+              stroke={isWhite ? 'var(--v-kropki-w-stroke)' : 'var(--v-kropki-b-stroke)'}
+              strokeWidth="2.8"
             />
           );
         })}
@@ -470,15 +441,15 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
               <circle
                 cx={mx}
                 cy={my}
-                r="13"
-                fill="#13161c"
-                stroke="#2d3340"
-                strokeWidth="1.5"
+                r="13.5"
+                fill="var(--v-xv-bg)"
+                stroke="var(--v-xv-border)"
+                strokeWidth="1.8"
               />
               <text
                 x={mx}
                 y={my + 0.5}
-                fill={isX ? '#c99352' : '#e5e7eb'}
+                fill={isX ? 'var(--v-xv-x)' : 'var(--v-xv-v)'}
                 fontSize="18"
                 fontWeight="800"
                 fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"

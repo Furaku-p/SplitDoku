@@ -118,6 +118,12 @@ export default function App() {
     };
   }, [screen, devMode, unlockDevMode]);
 
+  // Sync document data-theme attribute (Warm Light default / Cozy Dark)
+  useEffect(() => {
+    const activeTheme = options.theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', activeTheme);
+  }, [options.theme]);
+
   // Sync audio synthesizer with options
   useEffect(() => {
     soundEngine.configure({
@@ -129,6 +135,15 @@ export default function App() {
   const handleUpdateOptions = useCallback((patch) => {
     setOptions((prev) => {
       const next = { ...prev, ...patch };
+      saveOptions(next);
+      return next;
+    });
+  }, []);
+
+  const handleToggleTheme = useCallback(() => {
+    soundEngine.playClick();
+    setOptions((prev) => {
+      const next = { ...prev, theme: prev.theme === 'dark' ? 'light' : 'dark' };
       saveOptions(next);
       return next;
     });
@@ -229,10 +244,14 @@ export default function App() {
       : null;
   }, [activeBoard, activeFolderBoards]);
 
+  const activeTheme = options.theme === 'dark' ? 'dark' : 'light';
+
   return (
     <>
       {screen === 'menu' && (
         <MainMenuScreen
+          theme={activeTheme}
+          onToggleTheme={handleToggleTheme}
           resumeInfo={resumeInfo}
           totalCompleted={totalCompleted}
           totalBoards={totalBoards}
@@ -263,6 +282,8 @@ export default function App() {
 
       {screen === 'modeSelect' && (
         <ModeSelectScreen
+          theme={activeTheme}
+          onToggleTheme={handleToggleTheme}
           totalCompleted={totalCompleted}
           totalBoards={totalBoards}
           onSelectSolo={() => {
@@ -278,6 +299,8 @@ export default function App() {
 
       {screen === 'soloHub' && (
         <SoloHubScreen
+          theme={activeTheme}
+          onToggleTheme={handleToggleTheme}
           levels={levels}
           saves={saves}
           devMode={devMode}
@@ -302,6 +325,8 @@ export default function App() {
 
       {screen === 'folder' && (
         <FolderScreen
+          theme={activeTheme}
+          onToggleTheme={handleToggleTheme}
           folderId={activeFolderId}
           boards={activeFolderBoards}
           saves={saves}
@@ -324,6 +349,8 @@ export default function App() {
       {screen === 'play' && activeBoard && (
         <GameplayScreen
           key={activeBoard.id}
+          theme={activeTheme}
+          onToggleTheme={handleToggleTheme}
           folderId={activeFolderId}
           board={activeBoard}
           initialSave={saves[activeBoard.id] || null}
@@ -366,7 +393,7 @@ export default function App() {
       {devToast && (
         <div
           role="status"
-          className="animate-modal-enter fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-xl border border-[#c99352]/50 bg-[#1b1f27] px-4 py-2 font-mono text-xs font-semibold text-[#c99352] shadow-xl"
+          className="game-card animate-modal-enter font-tabular fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full px-4 py-2 text-xs font-extrabold text-[var(--accent-coral)]"
         >
           {devToast}
         </div>

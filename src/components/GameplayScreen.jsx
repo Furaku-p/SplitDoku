@@ -3,7 +3,6 @@ import {
   getRow,
   getCol,
   toIndex,
-  formatCoord,
   getPeerIndices,
   getCompletedUnitsAt,
   getRemainingDigitCounts,
@@ -11,26 +10,19 @@ import {
 } from '../engine/sudokuEngine.js';
 import { detectActiveVariantTags } from '../engine/variantEngine.js';
 import { soundEngine } from '../engine/soundEngine.js';
-import { DIFFICULTY_META } from '../data/variantCatalog.js';
 import { parseGridValues, formatDuration } from '../state/storage.js';
 import { SudokuBoard } from './SudokuBoard.jsx';
+import { ControlPanel } from './ControlPanel.jsx';
 import {
   ModeTagBadge,
+  ThemeToggleButton,
   IconArrowLeft,
   IconHelp,
-  IconRestart,
   IconSettings,
-  IconUndo,
-  IconErase,
-  IconPencil,
-  IconCheck,
-  IconClock,
-  IconShield,
-  IconInfinity,
-  IconTrophy,
+  IconStar,
+  IconHeart,
 } from './Icons.jsx';
 
-const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const MAX_UNDO = 200;
 
 function createEmptyNotes() {
@@ -44,6 +36,8 @@ function cloneNotes(notes) {
 }
 
 export function GameplayScreen({
+  theme,
+  onToggleTheme,
   folderId,
   board,
   initialSave,
@@ -104,14 +98,12 @@ export function GameplayScreen({
   const [showVictoryModal, setShowVictoryModal] = useState(false);
   const seqRef = useRef(1);
 
-  // If user toggles Casual Mode ON in Options while struck out, resume playing
   useEffect(() => {
     if (options.casualMode && status === 'lost') {
       setStatus('playing');
     }
   }, [options.casualMode, status]);
 
-  // Persist save state immediately on any change
   const persistState = useCallback(
     (overrides = {}) => {
       const nextGrid = overrides.grid ?? grid;
@@ -135,7 +127,7 @@ export function GameplayScreen({
       onSaveChange(board.id, {
         grid: nextGrid,
         notes: nextNotes,
-        undoStack: nextUndo.slice(-50), // keep localStorage compact
+        undoStack: nextUndo.slice(-50),
         elapsedSeconds: nextElapsed,
         strikes: nextStrikes,
         streak: nextStreak,
@@ -167,7 +159,6 @@ export function GameplayScreen({
     ]
   );
 
-  // Active 1s timer with auto-save
   useEffect(() => {
     if (status !== 'playing') return undefined;
     const id = window.setInterval(() => {
@@ -176,7 +167,6 @@ export function GameplayScreen({
     return () => window.clearInterval(id);
   }, [status]);
 
-  // Auto-save whenever state updates (including elapsedSeconds)
   const mountedRef = useRef(false);
   useEffect(() => {
     if (!mountedRef.current) {
@@ -198,14 +188,12 @@ export function GameplayScreen({
     persistState,
   ]);
 
-  // Clear transient mistake flash
   useEffect(() => {
     if (!mistakeFlash) return undefined;
-    const timer = window.setTimeout(() => setMistakeFlash(null), 540);
+    const timer = window.setTimeout(() => setMistakeFlash(null), 500);
     return () => window.clearTimeout(timer);
   }, [mistakeFlash]);
 
-  // Clear unit pulse
   useEffect(() => {
     if (!unitPulse) return undefined;
     const timer = window.setTimeout(() => setUnitPulse(null), 1100);
@@ -242,7 +230,6 @@ export function GameplayScreen({
         return;
       }
 
-      // Normal placement: validate against verified unique solution
       const isCorrect = solutionArray[selectedIndex] === digit;
       if (!isCorrect) {
         const nextStrikes = strikes + 1;
@@ -262,7 +249,6 @@ export function GameplayScreen({
         return;
       }
 
-      // Valid digit placement + auto-clear matching peer pencil marks
       const nextGrid = grid.slice();
       nextGrid[selectedIndex] = digit;
 
@@ -442,41 +428,28 @@ export function GameplayScreen({
   }, [showRestartConfirm, handleInputDigit, handleErase, handleToggleNotes, handleUndo]);
 
   const remainingCounts = useMemo(() => getRemainingDigitCounts(grid), [grid]);
-  const filledCount = useMemo(() => grid.filter((v) => v !== 0).length, [grid]);
   const accuracy = totalAttempts === 0 ? 100 : Math.round((correctPlacements / totalAttempts) * 100);
-  const diffMeta = DIFFICULTY_META[board.difficulty] || DIFFICULTY_META.Medium;
+  const starsEarned = strikes === 0 ? 3 : strikes === 1 ? 2 : 1;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#13161c] text-[#e5e7eb]">
-      {/* Top Gameplay Bar */}
-      <header className="sticky top-0 z-20 border-b border-[#2d3340] bg-[#1b1f27]/95 backdrop-blur-xs">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-5">
-          <div className="flex items-center gap-2.5 min-w-0">
+    <div className="flex min-h-screen flex-col">
+      {/* Friendly Spacious Top Bar */}
+      <header className="sticky top-0 z-20 border-b border-[var(--border-card)] bg-[var(--bg-canvas)]/95 backdrop-blur-xs">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-3 py-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
               onClick={onBackToFolder}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#2d3340] bg-[#242934] px-2.5 py-1.5 text-xs font-semibold text-[#e5e7eb] hover:bg-[#2d3340]"
+              className="btn-soft-3d inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold"
             >
-              <IconArrowLeft className="h-3.5 w-3.5" />
+              <IconArrowLeft className="h-4 w-4" />
               <span>Back</span>
             </button>
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h1 className="truncate text-sm font-bold text-[#e5e7eb] sm:text-base">
-                  {board.title}
-                </h1>
-                <span
-                  style={{
-                    color: diffMeta.color,
-                    backgroundColor: diffMeta.bg,
-                    borderColor: diffMeta.border,
-                  }}
-                  className="hidden rounded border px-1.5 py-0.5 text-[10px] font-semibold sm:inline-block"
-                >
-                  {diffMeta.label}
-                </span>
-              </div>
-              <div className="mt-0.5 hidden flex-wrap gap-1 sm:flex">
+              <h1 className="truncate text-sm font-black tracking-tight text-[var(--ink-primary)] sm:text-base">
+                {board.title}
+              </h1>
+              <div className="mt-0.5 hidden flex-wrap items-center gap-1 sm:flex">
                 {activeTags.map((t) => (
                   <ModeTagBadge key={t} variantId={t} compact />
                 ))}
@@ -484,56 +457,49 @@ export function GameplayScreen({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => onOpenRules(activeTags)}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#2d3340] bg-[#242934] px-2.5 py-1.5 text-xs font-semibold text-[#e5e7eb] hover:bg-[#2d3340]"
+              className="btn-soft-3d inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold"
             >
-              <IconHelp className="h-3.5 w-3.5 text-[#5c9ead]" />
-              <span className="hidden sm:inline">Rules</span>
+              <IconHelp className="h-4 w-4 text-[var(--accent-teal)]" />
+              <span className="hidden sm:inline">How to Play</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setShowRestartConfirm(true)}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#2d3340] bg-[#242934] px-2.5 py-1.5 text-xs font-semibold text-[#e5e7eb] hover:border-[#c46d64]/50 hover:text-[#c46d64]"
-            >
-              <IconRestart className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Restart Board</span>
-            </button>
+            <ThemeToggleButton theme={theme} onToggle={onToggleTheme} className="!h-9 !w-9" />
             <button
               type="button"
               onClick={onOpenOptions}
               aria-label="Options"
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#2d3340] bg-[#242934] text-[#9ca3af] hover:text-[#e5e7eb]"
+              className="btn-soft-3d flex h-9 w-9 items-center justify-center rounded-xl text-[var(--ink-secondary)]"
             >
-              <IconSettings className="h-4 w-4" />
+              <IconSettings className="h-[18px] w-[18px]" />
             </button>
           </div>
         </div>
       </header>
 
-      {/* Main Board & Controls */}
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-3 py-3 sm:px-5 sm:py-6">
+      {/* Main Board & Controller Pad */}
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-3 py-4 sm:px-6 sm:py-6">
         {status === 'completed' && !showVictoryModal && (
-          <div className="mx-auto mb-3 flex w-full max-w-[900px] flex-wrap items-center justify-between gap-2 rounded-xl border border-[#5f9e7e]/45 bg-[#5f9e7e]/12 px-4 py-2.5">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#5f9e7e]">
-              <IconCheck className="h-4 w-4" />
-              <span>Board Completed in {formatDuration(elapsedSeconds)}</span>
+          <div className="game-card mx-auto mb-4 flex w-full max-w-[880px] flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3">
+            <div className="flex items-center gap-2 text-sm font-extrabold text-[var(--accent-teal)]">
+              <IconStar filled className="h-4 w-4 text-[var(--accent-amber)]" />
+              <span>Cleared in {formatDuration(elapsedSeconds)}</span>
             </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setShowRestartConfirm(true)}
-                className="rounded-lg border border-[#3f4758] bg-[#242934] px-2.5 py-1 text-xs font-semibold text-[#e5e7eb] hover:bg-[#2d3340]"
+                className="btn-soft-3d rounded-xl px-3 py-1.5 text-xs font-bold"
               >
-                Replay Board
+                Play Again
               </button>
               {nextBoardId && (
                 <button
                   type="button"
                   onClick={() => onOpenNextBoard(folderId, nextBoardId)}
-                  className="rounded-lg bg-[#5f9e7e] px-2.5 py-1 text-xs font-bold text-[#13161c]"
+                  className="btn-teal-3d rounded-xl px-3.5 py-1.5 text-xs font-extrabold"
                 >
                   Next Board →
                 </button>
@@ -542,45 +508,8 @@ export function GameplayScreen({
           </div>
         )}
 
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,540px)_minmax(280px,330px)] lg:justify-center lg:gap-7">
-          {/* Left Column: Board */}
-          <div className="flex w-full flex-col gap-3">
-            {/* Compact Mobile Stats Strip */}
-            <div className="grid grid-cols-3 gap-2 lg:hidden">
-              <div className="rounded-xl border border-[#2d3340] bg-[#1b1f27] px-3 py-2">
-                <div className="flex items-center gap-1 font-mono text-[10px] uppercase text-[#9ca3af]">
-                  <IconClock className="h-3 w-3" /> Time
-                </div>
-                <div className="mt-0.5 font-mono text-sm font-bold tabular-nums">
-                  {formatDuration(elapsedSeconds)}
-                </div>
-              </div>
-              <div className="rounded-xl border border-[#2d3340] bg-[#1b1f27] px-3 py-2">
-                <div className="flex items-center gap-1 font-mono text-[10px] uppercase text-[#9ca3af]">
-                  {options.casualMode ? (
-                    <IconInfinity className="h-3 w-3 text-[#5f9e7e]" />
-                  ) : (
-                    <IconShield className="h-3 w-3 text-[#c46d64]" />
-                  )}
-                  Strikes
-                </div>
-                <div className="mt-0.5 font-mono text-sm font-bold tabular-nums">
-                  {options.casualMode ? `∞ (${strikes})` : `${strikes}/3`}
-                </div>
-              </div>
-              <div className="rounded-xl border border-[#2d3340] bg-[#1b1f27] px-3 py-2">
-                <div className="flex items-center justify-between font-mono text-[10px] uppercase text-[#9ca3af]">
-                  <span>Filled</span>
-                  {options.showCoords && (
-                    <span className="text-[#6085a8]">{formatCoord(selectedIndex)}</span>
-                  )}
-                </div>
-                <div className="mt-0.5 font-mono text-sm font-bold tabular-nums">
-                  {filledCount}/81
-                </div>
-              </div>
-            </div>
-
+        <div className="grid grid-cols-1 items-center gap-5 md:grid-cols-[minmax(0,520px)_260px] md:justify-center md:gap-6 lg:grid-cols-[minmax(0,560px)_290px] lg:gap-8">
+          <div className="w-full">
             <SudokuBoard
               values={grid}
               givens={givensMask}
@@ -595,183 +524,22 @@ export function GameplayScreen({
             />
           </div>
 
-          {/* Right Column: Desktop Telemetry + Controls + Numpad */}
-          <aside className="mx-auto flex w-full max-w-[540px] flex-col gap-3.5 lg:mx-0 lg:max-w-none">
-            {/* Desktop 2×2 Telemetry */}
-            <div className="hidden grid-cols-2 gap-2.5 lg:grid">
-              <div className="rounded-xl border border-[#2d3340] bg-[#1b1f27] px-3.5 py-2.5">
-                <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-[#9ca3af]">
-                  <IconClock className="h-3 w-3" /> Time
-                </div>
-                <div className="mt-1 font-mono text-base font-bold tabular-nums text-[#e5e7eb]">
-                  {formatDuration(elapsedSeconds)}
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-[#2d3340] bg-[#1b1f27] px-3.5 py-2.5">
-                <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-[#9ca3af]">
-                  {options.casualMode ? (
-                    <IconInfinity className="h-3 w-3 text-[#5f9e7e]" />
-                  ) : (
-                    <IconShield className="h-3 w-3 text-[#c46d64]" />
-                  )}
-                  Strikes
-                </div>
-                <div className="mt-1 flex items-center justify-between">
-                  <span className="font-mono text-base font-bold tabular-nums text-[#e5e7eb]">
-                    {options.casualMode ? `∞ (${strikes})` : `${strikes}/3`}
-                  </span>
-                  {!options.casualMode && (
-                    <div className="flex gap-1" aria-hidden="true">
-                      {[0, 1, 2].map((p) => (
-                        <span
-                          key={p}
-                          className={`h-2 w-2 rounded-full ${
-                            p < strikes ? 'bg-[#c46d64]' : 'bg-[#2d3340]'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-[#2d3340] bg-[#1b1f27] px-3.5 py-2.5">
-                <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-[#9ca3af]">
-                  <span>Progress</span>
-                  {options.showCoords && (
-                    <span className="font-bold text-[#6085a8]">{formatCoord(selectedIndex)}</span>
-                  )}
-                </div>
-                <div className="mt-1 flex items-center gap-2">
-                  <span className="font-mono text-sm font-bold tabular-nums text-[#e5e7eb]">
-                    {filledCount}/81
-                  </span>
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#242934]">
-                    <div
-                      className="h-full rounded-full bg-[#5f9e7e] transition-all duration-300"
-                      style={{ width: `${Math.round((filledCount / 81) * 100)}%` }}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-[#2d3340] bg-[#1b1f27] px-3.5 py-2.5">
-                <div className="font-mono text-[10px] uppercase tracking-wider text-[#9ca3af]">
-                  Mode
-                </div>
-                <div className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-[#e5e7eb]">
-                  <span
-                    className={`h-2 w-2 rounded-full ${
-                      notesMode ? 'bg-[#5c9ead]' : 'bg-[#6085a8]'
-                    }`}
-                  />
-                  <span>{notesMode ? 'Pencil Notes' : 'Digit Entry'}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Action Tools */}
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={handleUndo}
-                disabled={undoStack.length === 0 || status !== 'playing'}
-                className="flex flex-col items-center justify-center gap-1 rounded-xl border border-[#2d3340] bg-[#1b1f27] px-2 py-2.5 text-[#e5e7eb] transition-colors hover:bg-[#242934] disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <IconUndo className="h-4 w-4 text-[#9ca3af]" />
-                <span className="text-[11px] font-semibold">Undo</span>
-                <kbd className="hidden rounded border border-[#2d3340] bg-[#13161c] px-1 font-mono text-[9px] text-[#9ca3af] sm:inline-block">
-                  Z
-                </kbd>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleErase}
-                disabled={status !== 'playing'}
-                className="flex flex-col items-center justify-center gap-1 rounded-xl border border-[#2d3340] bg-[#1b1f27] px-2 py-2.5 text-[#e5e7eb] transition-colors hover:bg-[#242934] disabled:opacity-40"
-              >
-                <IconErase className="h-4 w-4 text-[#9ca3af]" />
-                <span className="text-[11px] font-semibold">Erase</span>
-                <kbd className="hidden rounded border border-[#2d3340] bg-[#13161c] px-1 font-mono text-[9px] text-[#9ca3af] sm:inline-block">
-                  Del
-                </kbd>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleToggleNotes}
-                aria-pressed={notesMode}
-                className={`relative flex flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2.5 transition-colors ${
-                  notesMode
-                    ? 'border-[#5c9ead] bg-[#5c9ead]/20 text-[#e5e7eb]'
-                    : 'border-[#2d3340] bg-[#1b1f27] text-[#e5e7eb] hover:bg-[#242934]'
-                }`}
-              >
-                <span
-                  className={`absolute right-1.5 top-1.5 rounded px-1 py-[1px] font-mono text-[8px] font-bold uppercase ${
-                    notesMode ? 'bg-[#5c9ead] text-[#13161c]' : 'bg-[#242934] text-[#9ca3af]'
-                  }`}
-                >
-                  {notesMode ? 'ON' : 'OFF'}
-                </span>
-                <IconPencil className={`h-4 w-4 ${notesMode ? 'text-[#5c9ead]' : 'text-[#9ca3af]'}`} />
-                <span className="text-[11px] font-semibold">Notes</span>
-                <kbd className="hidden rounded border border-[#2d3340] bg-[#13161c] px-1 font-mono text-[9px] text-[#9ca3af] sm:inline-block">
-                  N
-                </kbd>
-              </button>
-            </div>
-
-            {/* 1–9 Numpad with Remaining Digit Counts */}
-            <div className="grid grid-cols-9 gap-1 sm:gap-1.5 lg:grid-cols-3 lg:gap-2">
-              {DIGITS.map((digit) => {
-                const rem = remainingCounts[digit] ?? 0;
-                const done = rem === 0;
-                const isSelectedDigit = grid[selectedIndex] === digit;
-
-                return (
-                  <button
-                    key={digit}
-                    type="button"
-                    onClick={() => handleInputDigit(digit)}
-                    disabled={(done && !notesMode) || status !== 'playing'}
-                    aria-label={`Place digit ${digit}, ${rem} remaining`}
-                    className={`flex flex-col items-center justify-center rounded-xl border py-2 transition-colors sm:py-2.5 lg:py-3.5 ${
-                      done
-                        ? 'border-[#242934] bg-[#161a21] text-[#6b7280]'
-                        : notesMode
-                          ? 'border-[#5c9ead]/45 bg-[#1b1f27] text-[#e5e7eb] hover:bg-[#5c9ead]/15'
-                          : isSelectedDigit
-                            ? 'border-[#6085a8] bg-[#6085a8]/25 text-[#e5e7eb]'
-                            : 'border-[#2d3340] bg-[#1b1f27] text-[#e5e7eb] hover:border-[#6085a8]/60 hover:bg-[#242934]'
-                    } disabled:cursor-default`}
-                  >
-                    <span className="font-mono text-lg font-bold leading-none sm:text-xl lg:text-2xl">
-                      {digit}
-                    </span>
-                    <span
-                      className={`mt-1 flex items-center justify-center font-mono text-[10px] leading-none ${
-                        done ? 'text-[#5f9e7e]' : 'text-[#9ca3af]'
-                      }`}
-                    >
-                      {done ? <IconCheck className="h-3 w-3" /> : rem}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Desktop Keyboard Hints */}
-            <div className="hidden flex-wrap items-center justify-between gap-2 rounded-xl border border-[#2d3340] bg-[#161a21] px-3 py-2 font-mono text-[10px] text-[#9ca3af] lg:flex">
-              <span>Arrows: Move</span>
-              <span>1–9: Place</span>
-              <span>N: Notes</span>
-              <span>Z: Undo</span>
-              <span>Del: Erase</span>
-            </div>
-          </aside>
+          <ControlPanel
+            elapsedSeconds={elapsedSeconds}
+            strikes={strikes}
+            streak={streak}
+            casualMode={options.casualMode}
+            notesMode={notesMode}
+            canUndo={undoStack.length > 0}
+            isPlaying={status === 'playing'}
+            remainingCounts={remainingCounts}
+            selectedValue={grid[selectedIndex]}
+            onInputDigit={handleInputDigit}
+            onToggleNotes={handleToggleNotes}
+            onUndo={handleUndo}
+            onErase={handleErase}
+            onRequestRestart={() => setShowRestartConfirm(true)}
+          />
         </div>
       </main>
 
@@ -780,29 +548,29 @@ export function GameplayScreen({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs"
           onClick={() => setShowRestartConfirm(false)}
         >
           <div
-            className="animate-modal-enter w-full max-w-sm rounded-2xl border border-[#2d3340] bg-[#1b1f27] p-5 shadow-2xl"
+            className="game-card animate-modal-enter w-full max-w-sm rounded-3xl p-6 text-center"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="text-base font-bold text-[#e5e7eb]">Restart This Board?</h2>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#9ca3af]">
-              Your placed digits, pencil marks, strikes, and timer on “{board.title}” will be cleared.
+            <h2 className="text-lg font-black text-[var(--ink-primary)]">Restart this board?</h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
+              Your numbers, notes, and timer on “{board.title}” will start fresh.
             </p>
             <div className="mt-5 flex gap-2.5">
               <button
                 type="button"
                 onClick={handleRestartConfirmed}
-                className="flex-1 rounded-xl bg-[#c46d64] px-3 py-2 text-xs font-bold text-[#13161c] hover:opacity-90"
+                className="btn-primary-3d flex-1 rounded-2xl px-4 py-2.5 text-xs font-extrabold"
               >
-                Yes, Restart
+                Restart
               </button>
               <button
                 type="button"
                 onClick={() => setShowRestartConfirm(false)}
-                className="flex-1 rounded-xl border border-[#373f51] bg-[#242934] px-3 py-2 text-xs font-semibold text-[#e5e7eb] hover:bg-[#2d3340]"
+                className="btn-soft-3d flex-1 rounded-2xl px-4 py-2.5 text-xs font-bold"
               >
                 Cancel
               </button>
@@ -811,43 +579,69 @@ export function GameplayScreen({
         </div>
       )}
 
-      {/* Victory Summary Modal */}
+      {/* Cheerful Stage Clear Victory Modal */}
       {showVictoryModal && (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs"
         >
-          <div className="animate-modal-enter w-full max-w-md rounded-2xl border border-[#2d3340] bg-[#1b1f27] p-6 text-center shadow-2xl">
-            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[#5f9e7e]/45 bg-[#5f9e7e]/15 text-[#5f9e7e]">
-              <IconTrophy className="h-6 w-6" />
-            </span>
-            <h2 className="mt-3 font-mono text-xl font-bold text-[#e5e7eb]">Board Solved</h2>
-            <p className="mt-1 text-xs text-[#9ca3af]">{board.title} · {board.difficulty}</p>
+          <div className="game-card animate-modal-enter w-full max-w-md rounded-3xl p-7 text-center">
+            {/* 3 Bouncing Stars */}
+            <div className="flex items-center justify-center gap-2">
+              {[1, 2, 3].map((n) => (
+                <IconStar
+                  key={n}
+                  filled={n <= starsEarned}
+                  className={`animate-star-bounce ${
+                    n === 2 ? 'h-11 w-11 -translate-y-1.5' : 'h-9 w-9'
+                  } ${
+                    n <= starsEarned
+                      ? 'text-[var(--accent-amber)]'
+                      : 'text-[var(--border-card-lip)]'
+                  }`}
+                />
+              ))}
+            </div>
+
+            <div className="mt-3 text-xs font-extrabold uppercase tracking-widest text-[var(--accent-teal)]">
+              Stage Clear!
+            </div>
+            <h2 className="mt-1 text-2xl font-black tracking-tight text-[var(--ink-primary)]">
+              {board.title}
+            </h2>
 
             <div className="mt-5 grid grid-cols-3 gap-2.5">
-              <div className="rounded-xl border border-[#2d3340] bg-[#13161c] p-3">
-                <div className="font-mono text-sm font-bold text-[#e5e7eb]">
+              <div className="rounded-2xl bg-[var(--bg-subtle)] p-3">
+                <div className="font-tabular text-base font-black text-[var(--ink-primary)]">
                   {formatDuration(elapsedSeconds)}
                 </div>
-                <div className="mt-0.5 font-mono text-[10px] uppercase text-[#9ca3af]">Time</div>
+                <div className="mt-0.5 text-[11px] font-bold text-[var(--ink-secondary)]">Time</div>
               </div>
-              <div className="rounded-xl border border-[#2d3340] bg-[#13161c] p-3">
-                <div className="font-mono text-sm font-bold text-[#5f9e7e]">{accuracy}%</div>
-                <div className="mt-0.5 font-mono text-[10px] uppercase text-[#9ca3af]">Accuracy</div>
+              <div className="rounded-2xl bg-[var(--bg-subtle)] p-3">
+                <div className="font-tabular text-base font-black text-[var(--accent-teal)]">
+                  {accuracy}%
+                </div>
+                <div className="mt-0.5 text-[11px] font-bold text-[var(--ink-secondary)]">
+                  Accuracy
+                </div>
               </div>
-              <div className="rounded-xl border border-[#2d3340] bg-[#13161c] p-3">
-                <div className="font-mono text-sm font-bold text-[#c99352]">{strikes}</div>
-                <div className="mt-0.5 font-mono text-[10px] uppercase text-[#9ca3af]">Mistakes</div>
+              <div className="rounded-2xl bg-[var(--bg-subtle)] p-3">
+                <div className="font-tabular text-base font-black text-[var(--accent-coral)]">
+                  ×{maxStreak}
+                </div>
+                <div className="mt-0.5 text-[11px] font-bold text-[var(--ink-secondary)]">
+                  Best Streak
+                </div>
               </div>
             </div>
 
-            <div className="mt-6 flex flex-col gap-2">
+            <div className="mt-6 flex flex-col gap-2.5">
               {nextBoardId && (
                 <button
                   type="button"
                   onClick={() => onOpenNextBoard(folderId, nextBoardId)}
-                  className="w-full rounded-xl bg-[#5f9e7e] px-4 py-2.5 text-sm font-bold text-[#13161c] hover:opacity-95"
+                  className="btn-teal-3d w-full rounded-2xl px-5 py-3.5 text-sm font-extrabold"
                 >
                   Next Board →
                 </button>
@@ -855,62 +649,62 @@ export function GameplayScreen({
               <button
                 type="button"
                 onClick={onBackToFolder}
-                className="w-full rounded-xl border border-[#373f51] bg-[#242934] px-4 py-2.5 text-sm font-semibold text-[#e5e7eb] hover:bg-[#2d3340]"
+                className="btn-soft-3d w-full rounded-2xl px-5 py-3 text-sm font-bold"
               >
-                Back to Folder
+                Back to Pack
               </button>
               <button
                 type="button"
                 onClick={() => setShowVictoryModal(false)}
-                className="w-full rounded-xl px-4 py-2 text-xs font-medium text-[#9ca3af] hover:text-[#e5e7eb]"
+                className="py-1 text-xs font-bold text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
               >
-                Inspect Solved Grid
+                View Solved Board
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Strikeout Modal (3/3 Strikes in Standard Mode) */}
+      {/* Out of Hearts Modal */}
       {status === 'lost' && (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs"
         >
-          <div className="animate-modal-enter w-full max-w-md rounded-2xl border border-[#c46d64]/45 bg-[#1b1f27] p-6 text-center shadow-2xl">
-            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[#c46d64]/45 bg-[#c46d64]/15 text-[#c46d64]">
-              <IconShield className="h-6 w-6" />
-            </span>
-            <h2 className="mt-3 font-mono text-xl font-bold text-[#e5e7eb]">Strike Limit Reached</h2>
-            <p className="mt-1 text-xs text-[#9ca3af]">
-              You reached 3 mistakes on “{board.title}”. Switch to Casual Unlimited mode to finish, or restart fresh.
+          <div className="game-card animate-modal-enter w-full max-w-md rounded-3xl p-7 text-center">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--accent-rose)]/15 text-[var(--accent-rose)]">
+              <IconHeart filled={false} className="h-7 w-7" />
+            </div>
+            <h2 className="mt-3 text-2xl font-black text-[var(--ink-primary)]">Out of Hearts</h2>
+            <p className="mt-1.5 text-sm text-[var(--ink-secondary)]">
+              Switch to Casual Mode to keep solving “{board.title}”, or try again fresh!
             </p>
 
-            <div className="mt-6 flex flex-col gap-2">
+            <div className="mt-6 flex flex-col gap-2.5">
               <button
                 type="button"
                 onClick={() => {
                   onEnableCasualMode();
                   setStatus('playing');
                 }}
-                className="w-full rounded-xl bg-[#5f9e7e] px-4 py-2.5 text-sm font-bold text-[#13161c] hover:opacity-95"
+                className="btn-teal-3d w-full rounded-2xl px-5 py-3.5 text-sm font-extrabold"
               >
-                Continue in Casual Mode (∞)
+                Continue in Casual Mode
               </button>
               <button
                 type="button"
                 onClick={handleRestartConfirmed}
-                className="w-full rounded-xl border border-[#373f51] bg-[#242934] px-4 py-2.5 text-sm font-semibold text-[#e5e7eb] hover:bg-[#2d3340]"
+                className="btn-primary-3d w-full rounded-2xl px-5 py-3 text-sm font-extrabold"
               >
-                Restart Board
+                Try Again
               </button>
               <button
                 type="button"
                 onClick={onBackToFolder}
-                className="w-full rounded-xl px-4 py-2 text-xs font-medium text-[#9ca3af] hover:text-[#e5e7eb]"
+                className="py-1 text-xs font-bold text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
               >
-                Back to Folder
+                Back to Pack
               </button>
             </div>
           </div>

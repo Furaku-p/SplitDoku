@@ -47,6 +47,7 @@ export function saveDevMode(unlocked) {
 }
 
 export const DEFAULT_OPTIONS = {
+  theme: 'light',    // 'light' (Warm Cream Default) | 'dark' (Cozy Midnight)
   masterSound: true,
   clickSfx: true,
   casualMode: false, // false = 3 Strikes, true = Casual Unlimited
