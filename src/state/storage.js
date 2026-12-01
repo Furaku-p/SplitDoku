@@ -47,11 +47,10 @@ export function saveDevMode(unlocked) {
 }
 
 export const DEFAULT_OPTIONS = {
-  theme: 'light',    // 'light' (Warm Cream Default) | 'dark' (Cozy Midnight)
+  theme: 'light',   // 'light' (Warm Cream Default) | 'dark' (Cozy Midnight)
   masterSound: true,
   clickSfx: true,
-  casualMode: false, // false = 3 Strikes, true = Casual Unlimited
-  showCoords: true,  // A–I / 1–9 labels
+  showCoords: true, // A–I / 1–9 labels
 };
 
 function safeRead(key, fallback) {
@@ -147,6 +146,36 @@ export function clearBoardSave(boardId) {
   return all;
 }
 
+/**
+ * Resets a Solo board back to initial givens while incrementing tryCount (+1)
+ * and preserving permanent records (hasClearedOnce, highScore, bestStars).
+ */
+export function resetBoardForRetry(boardId, givensArray) {
+  const all = loadAllSaves();
+  const prev = all[boardId] || {};
+  const nextTryCount = (prev.tryCount || 1) + 1;
+  all[boardId] = {
+    grid: parseGridValues(givensArray),
+    notes: Array.from({ length: 81 }, () => []),
+    undoStack: [],
+    elapsedSeconds: 0,
+    strikes: 0,
+    streak: 0,
+    maxStreak: 0,
+    correctPlacements: 0,
+    totalAttempts: 0,
+    status: 'not_started',
+    tryCount: nextTryCount,
+    hasClearedOnce: Boolean(prev.hasClearedOnce),
+    highScore: prev.highScore || 0,
+    bestStars: prev.bestStars || 0,
+    lastScoreBreakdown: null,
+    updatedAt: Date.now(),
+  };
+  safeWrite(KEYS.SAVES, all);
+  return { allSaves: all, nextSave: all[boardId] };
+}
+
 export function loadLastSession() {
   return safeRead(KEYS.LAST_SESSION, null);
 }
@@ -170,8 +199,17 @@ export function getBoardCompletionStats(board, save) {
       percent: 0,
       elapsedSeconds: 0,
       strikes: 0,
+      tryCount: 1,
+      highScore: 0,
+      bestStars: 0,
+      hasClearedOnce: false,
     };
   }
+
+  const tryCount = save.tryCount || 1;
+  const highScore = save.highScore || 0;
+  const bestStars = save.bestStars || 0;
+  const hasClearedOnce = Boolean(save.hasClearedOnce || save.status === 'completed');
 
   if (save.status === 'completed') {
     return {
@@ -179,6 +217,10 @@ export function getBoardCompletionStats(board, save) {
       percent: 100,
       elapsedSeconds: save.elapsedSeconds || 0,
       strikes: save.strikes || 0,
+      tryCount,
+      highScore,
+      bestStars,
+      hasClearedOnce: true,
     };
   }
 
@@ -196,7 +238,34 @@ export function getBoardCompletionStats(board, save) {
     percent,
     elapsedSeconds: save.elapsedSeconds || 0,
     strikes: save.strikes || 0,
+    tryCount,
+    highScore,
+    bestStars,
+    hasClearedOnce,
   };
+}
+
+export const DURATION_TIERS = ['Short', 'Medium', 'Long', 'Very Long'];
+
+/**
+ * Normalizes duration values into one of the 4 standardized tiers:
+ * 'Short' | 'Medium' | 'Long' | 'Very Long'
+ * Automatically maps legacy numeric strings like '~3 min' or '~12 min' cleanly.
+ */
+export function normalizeDurationTier(raw) {
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (DURATION_TIERS.includes(trimmed)) return trimmed;
+    const match = trimmed.match(/(\d+)/);
+    if (match) {
+      const mins = Number(match[1]);
+      if (mins <= 3) return 'Short';
+      if (mins <= 6) return 'Medium';
+      if (mins <= 10) return 'Long';
+      return 'Very Long';
+    }
+  }
+  return 'Medium';
 }
 
 export function formatDuration(totalSeconds = 0) {

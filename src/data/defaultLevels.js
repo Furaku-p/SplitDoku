@@ -9,7 +9,7 @@ export const DEFAULT_LEVELS = {
       "id": "classic-1",
       "title": "Quiet Opening",
       "difficulty": "Easy",
-      "estTime": "~3 min",
+      "estTime": "Short",
       "tags": [
         "classic"
       ],
@@ -21,7 +21,7 @@ export const DEFAULT_LEVELS = {
       "id": "classic-2",
       "title": "Crosshatch Study",
       "difficulty": "Medium",
-      "estTime": "~5 min",
+      "estTime": "Medium",
       "tags": [
         "classic"
       ],
@@ -33,7 +33,7 @@ export const DEFAULT_LEVELS = {
       "id": "classic-3",
       "title": "Minimalist Grid",
       "difficulty": "Hard",
-      "estTime": "~8 min",
+      "estTime": "Long",
       "tags": [
         "classic"
       ],
@@ -47,7 +47,7 @@ export const DEFAULT_LEVELS = {
       "id": "thermo-1",
       "title": "Rising Mercury",
       "difficulty": "Easy",
-      "estTime": "~4 min",
+      "estTime": "Short",
       "tags": [
         "thermo"
       ],
@@ -90,7 +90,7 @@ export const DEFAULT_LEVELS = {
       "id": "thermo-2",
       "title": "Thermal Drift",
       "difficulty": "Medium",
-      "estTime": "~6 min",
+      "estTime": "Medium",
       "tags": [
         "thermo"
       ],
@@ -136,7 +136,7 @@ export const DEFAULT_LEVELS = {
       "id": "thermo-3",
       "title": "Boiling Point",
       "difficulty": "Hard",
-      "estTime": "~9 min",
+      "estTime": "Long",
       "tags": [
         "thermo"
       ],
@@ -189,7 +189,7 @@ export const DEFAULT_LEVELS = {
       "id": "palindrome-1",
       "title": "Mirror Paths",
       "difficulty": "Easy",
-      "estTime": "~4 min",
+      "estTime": "Short",
       "tags": [
         "palindrome"
       ],
@@ -225,7 +225,7 @@ export const DEFAULT_LEVELS = {
       "id": "palindrome-2",
       "title": "Echo Symmetry",
       "difficulty": "Medium",
-      "estTime": "~6 min",
+      "estTime": "Medium",
       "tags": [
         "palindrome"
       ],
@@ -268,7 +268,7 @@ export const DEFAULT_LEVELS = {
       "id": "palindrome-3",
       "title": "Twin Reflections",
       "difficulty": "Hard",
-      "estTime": "~8 min",
+      "estTime": "Long",
       "tags": [
         "palindrome"
       ],
@@ -313,7 +313,7 @@ export const DEFAULT_LEVELS = {
       "id": "between-1",
       "title": "Narrow Corridor",
       "difficulty": "Easy",
-      "estTime": "~4 min",
+      "estTime": "Short",
       "tags": [
         "between"
       ],
@@ -347,7 +347,7 @@ export const DEFAULT_LEVELS = {
       "id": "between-2",
       "title": "Suspended Bridges",
       "difficulty": "Medium",
-      "estTime": "~6 min",
+      "estTime": "Medium",
       "tags": [
         "between"
       ],
@@ -388,7 +388,7 @@ export const DEFAULT_LEVELS = {
       "id": "between-3",
       "title": "Tightrope Tension",
       "difficulty": "Hard",
-      "estTime": "~9 min",
+      "estTime": "Long",
       "tags": [
         "between"
       ],
@@ -432,7 +432,7 @@ export const DEFAULT_LEVELS = {
       "id": "whispers-1",
       "title": "Forest Trail",
       "difficulty": "Easy",
-      "estTime": "~4 min",
+      "estTime": "Short",
       "tags": [
         "whispers"
       ],
@@ -466,7 +466,7 @@ export const DEFAULT_LEVELS = {
       "id": "whispers-2",
       "title": "High-Low Cadence",
       "difficulty": "Medium",
-      "estTime": "~6 min",
+      "estTime": "Medium",
       "tags": [
         "whispers"
       ],
@@ -506,7 +506,7 @@ export const DEFAULT_LEVELS = {
       "id": "whispers-3",
       "title": "Silent Canopy",
       "difficulty": "Hard",
-      "estTime": "~9 min",
+      "estTime": "Long",
       "tags": [
         "whispers"
       ],
@@ -555,7 +555,7 @@ export const DEFAULT_LEVELS = {
       "id": "killer-1",
       "title": "Pocket Sums",
       "difficulty": "Easy",
-      "estTime": "~5 min",
+      "estTime": "Short",
       "tags": [
         "killer"
       ],
@@ -683,7 +683,7 @@ export const DEFAULT_LEVELS = {
       "id": "killer-2",
       "title": "Arithmetic Vault",
       "difficulty": "Medium",
-      "estTime": "~7 min",
+      "estTime": "Medium",
       "tags": [
         "killer"
       ],
@@ -862,7 +862,7 @@ export const DEFAULT_LEVELS = {
       "id": "killer-3",
       "title": "Zero-Given Lockbox",
       "difficulty": "Hard",
-      "estTime": "~11 min",
+      "estTime": "Long",
       "tags": [
         "killer"
       ],
@@ -1120,7 +1120,7 @@ export const DEFAULT_LEVELS = {
       "id": "arrow-1",
       "title": "Compass Sums",
       "difficulty": "Easy",
-      "estTime": "~4 min",
+      "estTime": "Short",
       "tags": [
         "arrow"
       ],
@@ -1158,7 +1158,7 @@ export const DEFAULT_LEVELS = {
       "id": "arrow-2",
       "title": "Quiver of Lines",
       "difficulty": "Medium",
-      "estTime": "~6 min",
+      "estTime": "Medium",
       "tags": [
         "arrow"
       ],
@@ -1199,7 +1199,7 @@ export const DEFAULT_LEVELS = {
       "id": "arrow-3",
       "title": "True North",
       "difficulty": "Hard",
-      "estTime": "~9 min",
+      "estTime": "Long",
       "tags": [
         "arrow"
       ],
@@ -1249,7 +1249,7 @@ export const DEFAULT_LEVELS = {
       "id": "zipper-1",
       "title": "Balanced Seam",
       "difficulty": "Easy",
-      "estTime": "~4 min",
+      "estTime": "Short",
       "tags": [
         "zipper"
       ],
@@ -1283,7 +1283,7 @@ export const DEFAULT_LEVELS = {
       "id": "zipper-2",
       "title": "Centerpiece Sums",
       "difficulty": "Medium",
-      "estTime": "~6 min",
+      "estTime": "Medium",
       "tags": [
         "zipper"
       ],
@@ -1326,7 +1326,7 @@ export const DEFAULT_LEVELS = {
       "id": "zipper-3",
       "title": "Interlocked Spine",
       "difficulty": "Hard",
-      "estTime": "~9 min",
+      "estTime": "Long",
       "tags": [
         "zipper"
       ],
@@ -1371,7 +1371,7 @@ export const DEFAULT_LEVELS = {
       "id": "kropki-1",
       "title": "Pearls & Obsidian",
       "difficulty": "Easy",
-      "estTime": "~4 min",
+      "estTime": "Short",
       "tags": [
         "kropki"
       ],
@@ -1436,7 +1436,7 @@ export const DEFAULT_LEVELS = {
       "id": "kropki-2",
       "title": "Ratio & Rhythm",
       "difficulty": "Medium",
-      "estTime": "~6 min",
+      "estTime": "Medium",
       "tags": [
         "kropki"
       ],
@@ -1521,7 +1521,7 @@ export const DEFAULT_LEVELS = {
       "id": "kropki-3",
       "title": "Domino Weave",
       "difficulty": "Hard",
-      "estTime": "~9 min",
+      "estTime": "Long",
       "tags": [
         "kropki"
       ],
@@ -1618,7 +1618,7 @@ export const DEFAULT_LEVELS = {
       "id": "xv-1",
       "title": "Roman Five & Ten",
       "difficulty": "Easy",
-      "estTime": "~4 min",
+      "estTime": "Short",
       "tags": [
         "xv"
       ],
@@ -1683,7 +1683,7 @@ export const DEFAULT_LEVELS = {
       "id": "xv-2",
       "title": "Sum Crossroads",
       "difficulty": "Medium",
-      "estTime": "~6 min",
+      "estTime": "Medium",
       "tags": [
         "xv"
       ],
@@ -1768,7 +1768,7 @@ export const DEFAULT_LEVELS = {
       "id": "xv-3",
       "title": "Decade Lattice",
       "difficulty": "Hard",
-      "estTime": "~9 min",
+      "estTime": "Long",
       "tags": [
         "xv"
       ],
@@ -1865,7 +1865,7 @@ export const DEFAULT_LEVELS = {
       "id": "sandwich-1",
       "title": "Crust & Filling",
       "difficulty": "Easy",
-      "estTime": "~5 min",
+      "estTime": "Short",
       "tags": [
         "sandwich"
       ],
@@ -1896,7 +1896,7 @@ export const DEFAULT_LEVELS = {
       "id": "sandwich-2",
       "title": "Edge Arithmetic",
       "difficulty": "Medium",
-      "estTime": "~7 min",
+      "estTime": "Medium",
       "tags": [
         "sandwich"
       ],
@@ -1931,7 +1931,7 @@ export const DEFAULT_LEVELS = {
       "id": "sandwich-3",
       "title": "Chef’s Tasting",
       "difficulty": "Hard",
-      "estTime": "~10 min",
+      "estTime": "Long",
       "tags": [
         "sandwich"
       ],
@@ -1968,7 +1968,7 @@ export const DEFAULT_LEVELS = {
       "id": "evenodd-1",
       "title": "Parity Mosaic",
       "difficulty": "Easy",
-      "estTime": "~4 min",
+      "estTime": "Short",
       "tags": [
         "evenodd"
       ],
@@ -2007,7 +2007,7 @@ export const DEFAULT_LEVELS = {
       "id": "evenodd-2",
       "title": "Squares & Circles",
       "difficulty": "Medium",
-      "estTime": "~6 min",
+      "estTime": "Medium",
       "tags": [
         "evenodd"
       ],
@@ -2054,7 +2054,7 @@ export const DEFAULT_LEVELS = {
       "id": "evenodd-3",
       "title": "Binary Balance",
       "difficulty": "Hard",
-      "estTime": "~8 min",
+      "estTime": "Long",
       "tags": [
         "evenodd"
       ],
@@ -2103,7 +2103,7 @@ export const DEFAULT_LEVELS = {
       "id": "hybrid-1",
       "title": "Thermo × Kropki",
       "difficulty": "Medium",
-      "estTime": "~7 min",
+      "estTime": "Short",
       "tags": [
         "thermo",
         "kropki"
@@ -2181,7 +2181,7 @@ export const DEFAULT_LEVELS = {
       "id": "hybrid-2",
       "title": "Whispers × Killer × Parity",
       "difficulty": "Hard",
-      "estTime": "~9 min",
+      "estTime": "Medium",
       "tags": [
         "whispers",
         "killer",
@@ -2298,7 +2298,7 @@ export const DEFAULT_LEVELS = {
       "id": "hybrid-3",
       "title": "Grandmaster Medley",
       "difficulty": "Expert",
-      "estTime": "~12 min",
+      "estTime": "Long",
       "tags": [
         "arrow",
         "xv",

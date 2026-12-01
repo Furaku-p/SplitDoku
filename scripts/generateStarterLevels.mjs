@@ -485,18 +485,18 @@ const FOLDER_SPECS = [
   {
     folderId: 'classic',
     boards: [
-      { title: 'Quiet Opening', difficulty: 'Easy', estTime: '~3 min', clues: 40 },
-      { title: 'Crosshatch Study', difficulty: 'Medium', estTime: '~5 min', clues: 32 },
-      { title: 'Minimalist Grid', difficulty: 'Hard', estTime: '~8 min', clues: 25 },
+      { title: 'Quiet Opening', difficulty: 'Easy', estTime: 'Short', clues: 40 },
+      { title: 'Crosshatch Study', difficulty: 'Medium', estTime: 'Medium', clues: 32 },
+      { title: 'Minimalist Grid', difficulty: 'Hard', estTime: 'Long', clues: 25 },
     ],
     buildVariants: () => ({ variants: createEmptyVariants(), tags: ['classic'] }),
   },
   {
     folderId: 'thermo',
     boards: [
-      { title: 'Rising Mercury', difficulty: 'Easy', estTime: '~4 min', clues: 34 },
-      { title: 'Thermal Drift', difficulty: 'Medium', estTime: '~6 min', clues: 26 },
-      { title: 'Boiling Point', difficulty: 'Hard', estTime: '~9 min', clues: 20 },
+      { title: 'Rising Mercury', difficulty: 'Easy', estTime: 'Short', clues: 34 },
+      { title: 'Thermal Drift', difficulty: 'Medium', estTime: 'Medium', clues: 26 },
+      { title: 'Boiling Point', difficulty: 'Hard', estTime: 'Long', clues: 20 },
     ],
     buildVariants: (sol, rng, tier) => {
       const v = createEmptyVariants();
@@ -507,9 +507,9 @@ const FOLDER_SPECS = [
   {
     folderId: 'palindrome',
     boards: [
-      { title: 'Mirror Paths', difficulty: 'Easy', estTime: '~4 min', clues: 34 },
-      { title: 'Echo Symmetry', difficulty: 'Medium', estTime: '~6 min', clues: 27 },
-      { title: 'Twin Reflections', difficulty: 'Hard', estTime: '~8 min', clues: 22 },
+      { title: 'Mirror Paths', difficulty: 'Easy', estTime: 'Short', clues: 34 },
+      { title: 'Echo Symmetry', difficulty: 'Medium', estTime: 'Medium', clues: 27 },
+      { title: 'Twin Reflections', difficulty: 'Hard', estTime: 'Long', clues: 22 },
     ],
     buildVariants: (sol, rng, tier) => {
       const v = createEmptyVariants();
@@ -520,9 +520,9 @@ const FOLDER_SPECS = [
   {
     folderId: 'between',
     boards: [
-      { title: 'Narrow Corridor', difficulty: 'Easy', estTime: '~4 min', clues: 34 },
-      { title: 'Suspended Bridges', difficulty: 'Medium', estTime: '~6 min', clues: 27 },
-      { title: 'Tightrope Tension', difficulty: 'Hard', estTime: '~9 min', clues: 22 },
+      { title: 'Narrow Corridor', difficulty: 'Easy', estTime: 'Short', clues: 34 },
+      { title: 'Suspended Bridges', difficulty: 'Medium', estTime: 'Medium', clues: 27 },
+      { title: 'Tightrope Tension', difficulty: 'Hard', estTime: 'Long', clues: 22 },
     ],
     buildVariants: (sol, rng, tier) => {
       const v = createEmptyVariants();
@@ -533,9 +533,9 @@ const FOLDER_SPECS = [
   {
     folderId: 'whispers',
     boards: [
-      { title: 'Forest Trail', difficulty: 'Easy', estTime: '~4 min', clues: 33 },
-      { title: 'High-Low Cadence', difficulty: 'Medium', estTime: '~6 min', clues: 25 },
-      { title: 'Silent Canopy', difficulty: 'Hard', estTime: '~9 min', clues: 19 },
+      { title: 'Forest Trail', difficulty: 'Easy', estTime: 'Short', clues: 33 },
+      { title: 'High-Low Cadence', difficulty: 'Medium', estTime: 'Medium', clues: 25 },
+      { title: 'Silent Canopy', difficulty: 'Hard', estTime: 'Long', clues: 19 },
     ],
     buildVariants: (sol, rng, tier) => {
       const v = createEmptyVariants();
@@ -546,9 +546,9 @@ const FOLDER_SPECS = [
   {
     folderId: 'killer',
     boards: [
-      { title: 'Pocket Sums', difficulty: 'Easy', estTime: '~5 min', clues: 26 },
-      { title: 'Arithmetic Vault', difficulty: 'Medium', estTime: '~7 min', clues: 18 },
-      { title: 'Zero-Given Lockbox', difficulty: 'Hard', estTime: '~11 min', clues: 10 },
+      { title: 'Pocket Sums', difficulty: 'Easy', estTime: 'Short', clues: 26 },
+      { title: 'Arithmetic Vault', difficulty: 'Medium', estTime: 'Medium', clues: 18 },
+      { title: 'Zero-Given Lockbox', difficulty: 'Hard', estTime: 'Long', clues: 10 },
     ],
     buildVariants: (sol, rng, tier) => {
       const v = createEmptyVariants();
@@ -559,9 +559,9 @@ const FOLDER_SPECS = [
   {
     folderId: 'arrow',
     boards: [
-      { title: 'Compass Sums', difficulty: 'Easy', estTime: '~4 min', clues: 33 },
-      { title: 'Quiver of Lines', difficulty: 'Medium', estTime: '~6 min', clues: 25 },
-      { title: 'True North', difficulty: 'Hard', estTime: '~9 min', clues: 20 },
+      { title: 'Compass Sums', difficulty: 'Easy', estTime: 'Short', clues: 33 },
+      { title: 'Quiver of Lines', difficulty: 'Medium', estTime: 'Medium', clues: 25 },
+      { title: 'True North', difficulty: 'Hard', estTime: 'Long', clues: 20 },
     ],
     buildVariants: (sol, rng, tier) => {
       const v = createEmptyVariants();
@@ -572,9 +572,9 @@ const FOLDER_SPECS = [
   {
     folderId: 'zipper',
     boards: [
-      { title: 'Balanced Seam', difficulty: 'Easy', estTime: '~4 min', clues: 33 },
-      { title: 'Centerpiece Sums', difficulty: 'Medium', estTime: '~6 min', clues: 26 },
-      { title: 'Interlocked Spine', difficulty: 'Hard', estTime: '~9 min', clues: 20 },
+      { title: 'Balanced Seam', difficulty: 'Easy', estTime: 'Short', clues: 33 },
+      { title: 'Centerpiece Sums', difficulty: 'Medium', estTime: 'Medium', clues: 26 },
+      { title: 'Interlocked Spine', difficulty: 'Hard', estTime: 'Long', clues: 20 },
     ],
     buildVariants: (sol, rng, tier) => {
       const v = createEmptyVariants();
@@ -585,9 +585,9 @@ const FOLDER_SPECS = [
   {
     folderId: 'kropki',
     boards: [
-      { title: 'Pearls & Obsidian', difficulty: 'Easy', estTime: '~4 min', clues: 32 },
-      { title: 'Ratio & Rhythm', difficulty: 'Medium', estTime: '~6 min', clues: 25 },
-      { title: 'Domino Weave', difficulty: 'Hard', estTime: '~9 min', clues: 19 },
+      { title: 'Pearls & Obsidian', difficulty: 'Easy', estTime: 'Short', clues: 32 },
+      { title: 'Ratio & Rhythm', difficulty: 'Medium', estTime: 'Medium', clues: 25 },
+      { title: 'Domino Weave', difficulty: 'Hard', estTime: 'Long', clues: 19 },
     ],
     buildVariants: (sol, rng, tier) => {
       const v = createEmptyVariants();
@@ -598,9 +598,9 @@ const FOLDER_SPECS = [
   {
     folderId: 'xv',
     boards: [
-      { title: 'Roman Five & Ten', difficulty: 'Easy', estTime: '~4 min', clues: 32 },
-      { title: 'Sum Crossroads', difficulty: 'Medium', estTime: '~6 min', clues: 25 },
-      { title: 'Decade Lattice', difficulty: 'Hard', estTime: '~9 min', clues: 19 },
+      { title: 'Roman Five & Ten', difficulty: 'Easy', estTime: 'Short', clues: 32 },
+      { title: 'Sum Crossroads', difficulty: 'Medium', estTime: 'Medium', clues: 25 },
+      { title: 'Decade Lattice', difficulty: 'Hard', estTime: 'Long', clues: 19 },
     ],
     buildVariants: (sol, rng, tier) => {
       const v = createEmptyVariants();
@@ -611,9 +611,9 @@ const FOLDER_SPECS = [
   {
     folderId: 'sandwich',
     boards: [
-      { title: 'Crust & Filling', difficulty: 'Easy', estTime: '~5 min', clues: 32 },
-      { title: 'Edge Arithmetic', difficulty: 'Medium', estTime: '~7 min', clues: 26 },
-      { title: 'Chef’s Tasting', difficulty: 'Hard', estTime: '~10 min', clues: 21 },
+      { title: 'Crust & Filling', difficulty: 'Easy', estTime: 'Short', clues: 32 },
+      { title: 'Edge Arithmetic', difficulty: 'Medium', estTime: 'Medium', clues: 26 },
+      { title: 'Chef’s Tasting', difficulty: 'Hard', estTime: 'Long', clues: 21 },
     ],
     buildVariants: (sol, rng, tier) => {
       const v = createEmptyVariants();
@@ -624,9 +624,9 @@ const FOLDER_SPECS = [
   {
     folderId: 'evenodd',
     boards: [
-      { title: 'Parity Mosaic', difficulty: 'Easy', estTime: '~4 min', clues: 33 },
-      { title: 'Squares & Circles', difficulty: 'Medium', estTime: '~6 min', clues: 26 },
-      { title: 'Binary Balance', difficulty: 'Hard', estTime: '~8 min', clues: 20 },
+      { title: 'Parity Mosaic', difficulty: 'Easy', estTime: 'Short', clues: 33 },
+      { title: 'Squares & Circles', difficulty: 'Medium', estTime: 'Medium', clues: 26 },
+      { title: 'Binary Balance', difficulty: 'Hard', estTime: 'Long', clues: 20 },
     ],
     buildVariants: (sol, rng, tier) => {
       const v = createEmptyVariants();
@@ -637,9 +637,9 @@ const FOLDER_SPECS = [
   {
     folderId: 'hybrid',
     boards: [
-      { title: 'Thermo × Kropki', difficulty: 'Medium', estTime: '~7 min', clues: 25 },
-      { title: 'Whispers × Killer × Parity', difficulty: 'Hard', estTime: '~9 min', clues: 20 },
-      { title: 'Grandmaster Medley', difficulty: 'Expert', estTime: '~12 min', clues: 17 },
+      { title: 'Thermo × Kropki', difficulty: 'Medium', estTime: 'Short', clues: 25 },
+      { title: 'Whispers × Killer × Parity', difficulty: 'Hard', estTime: 'Medium', clues: 20 },
+      { title: 'Grandmaster Medley', difficulty: 'Expert', estTime: 'Long', clues: 17 },
     ],
     buildVariants: (sol, rng, tier) => {
       const v = createEmptyVariants();

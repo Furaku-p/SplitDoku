@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { VARIANT_FOLDERS } from './data/variantCatalog.js';
 import { soundEngine } from './engine/soundEngine.js';
+import { generateEndlessBoard } from './engine/endlessGenerator.js';
 import {
   loadOptions,
   saveOptions,
@@ -9,6 +10,7 @@ import {
   loadAllSaves,
   saveBoardState,
   clearBoardSave,
+  resetBoardForRetry,
   loadLastSession,
   saveLastSession,
   resetAllProgressStorage,
@@ -22,6 +24,7 @@ import {
   QuitScreen,
   ModeSelectScreen,
   SoloHubScreen,
+  EndlessHubScreen,
   FolderScreen,
 } from './components/MenuScreens.jsx';
 import { GameplayScreen } from './components/GameplayScreen.jsx';
@@ -40,6 +43,8 @@ export default function App() {
 
   const [activeFolderId, setActiveFolderId] = useState('classic');
   const [activeBoardId, setActiveBoardId] = useState(null);
+  const [endlessFolderId, setEndlessFolderId] = useState('classic');
+  const [endlessBoard, setEndlessBoard] = useState(null);
   const [studioReturnScreen, setStudioReturnScreen] = useState('soloHub');
 
   const [showOptions, setShowOptions] = useState(false);
@@ -162,6 +167,19 @@ export default function App() {
   const handleClearBoardSave = useCallback((boardId) => {
     const nextSaves = clearBoardSave(boardId);
     setSaves(nextSaves);
+  }, []);
+
+  const handleResetBoardRetry = useCallback((boardId, givensArray) => {
+    const { allSaves } = resetBoardForRetry(boardId, givensArray);
+    setSaves(allSaves);
+  }, []);
+
+  const handleLaunchEndlessVariant = useCallback((folderId) => {
+    const nextBoard = generateEndlessBoard(folderId);
+    setEndlessFolderId(folderId);
+    setEndlessBoard(nextBoard);
+    setScreen('endlessPlay');
+    soundEngine.playClick();
   }, []);
 
   const handleResetAllProgress = useCallback(() => {
@@ -290,9 +308,56 @@ export default function App() {
             soundEngine.playClick();
             setScreen('soloHub');
           }}
+          onSelectEndless={() => {
+            soundEngine.playClick();
+            setScreen('endlessHub');
+          }}
           onBack={() => {
             soundEngine.playClick();
             setScreen('menu');
+          }}
+        />
+      )}
+
+      {screen === 'endlessHub' && (
+        <EndlessHubScreen
+          theme={activeTheme}
+          onToggleTheme={handleToggleTheme}
+          onBack={() => {
+            soundEngine.playClick();
+            setScreen('modeSelect');
+          }}
+          onLaunchEndlessVariant={handleLaunchEndlessVariant}
+          onOpenOptions={() => {
+            soundEngine.playClick();
+            setShowOptions(true);
+          }}
+        />
+      )}
+
+      {screen === 'endlessPlay' && endlessBoard && (
+        <GameplayScreen
+          key={endlessBoard.id}
+          mode="endless"
+          theme={activeTheme}
+          onToggleTheme={handleToggleTheme}
+          folderId={endlessFolderId}
+          board={endlessBoard}
+          initialSave={null}
+          options={options}
+          nextBoardId={null}
+          onNextRandomBoard={() => handleLaunchEndlessVariant(endlessFolderId)}
+          onBackToFolder={() => {
+            soundEngine.playClick();
+            setScreen('endlessHub');
+          }}
+          onOpenRules={(ids) => {
+            soundEngine.playClick();
+            setRulesModalVariantIds(ids);
+          }}
+          onOpenOptions={() => {
+            soundEngine.playClick();
+            setShowOptions(true);
           }}
         />
       )}
@@ -338,6 +403,10 @@ export default function App() {
             setScreen('soloHub');
           }}
           onOpenBoard={openBoard}
+          onResetBoard={(boardId, givens) => {
+            handleResetBoardRetry(boardId, givens);
+            soundEngine.playClick();
+          }}
           onOpenRules={(ids) => {
             soundEngine.playClick();
             setRulesModalVariantIds(ids);
@@ -349,6 +418,7 @@ export default function App() {
       {screen === 'play' && activeBoard && (
         <GameplayScreen
           key={activeBoard.id}
+          mode="solo"
           theme={activeTheme}
           onToggleTheme={handleToggleTheme}
           folderId={activeFolderId}
@@ -357,7 +427,7 @@ export default function App() {
           options={options}
           nextBoardId={nextBoardId}
           onSaveChange={handleSaveBoardChange}
-          onClearSave={handleClearBoardSave}
+          onResetBoardRetry={handleResetBoardRetry}
           onBackToFolder={() => {
             soundEngine.playClick();
             setScreen('folder');
@@ -371,7 +441,6 @@ export default function App() {
             soundEngine.playClick();
             setShowOptions(true);
           }}
-          onEnableCasualMode={() => handleUpdateOptions({ casualMode: true })}
         />
       )}
 

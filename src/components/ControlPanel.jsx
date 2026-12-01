@@ -1,4 +1,5 @@
 import React from 'react';
+import { MAX_HEARTS } from '../engine/scoring.js';
 import { formatDuration } from '../state/storage.js';
 import {
   IconClock,
@@ -16,15 +17,16 @@ const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 /**
  * Tactile Indie Game Controller Pad
- * - Top HUD pills: Timer, Hearts / Strikes (♥ ♥ ♥), and live Combo Badge
- * - Chunky 3×3 Number Buttons (1–9) on desktop / clean single-row on mobile
- * - Icon-labeled Notes (N), Undo (Z), Erase, and Restart keys
+ * - Solo Mode: Timer, 5 Hearts (♥ ♥ ♥ ♥ ♥), Try #N pill, live Combo Streak badge,
+ *   chunky 3×3 Number Pad (1–9), and Notes (N) / Undo (Z) / Erase / Reset keys.
+ * - Endless Mode: Timer, Free Play badge (no hearts/game over), Next Random Board trigger.
  */
 export function ControlPanel({
+  isEndless = false,
   elapsedSeconds,
   strikes,
   streak,
-  casualMode,
+  tryCount = 1,
   notesMode,
   canUndo,
   isPlaying,
@@ -34,60 +36,71 @@ export function ControlPanel({
   onToggleNotes,
   onUndo,
   onErase,
-  onRequestRestart,
+  onRequestReset,
+  onNextRandomBoard,
 }) {
-  const livesLeft = Math.max(0, 3 - strikes);
+  const livesLeft = Math.max(0, MAX_HEARTS - strikes);
 
   return (
     <aside
       aria-label="Game Controller Pad"
-      className="mx-auto flex w-full max-w-[560px] flex-col gap-3.5 md:mx-0 md:w-[260px] md:max-w-none lg:w-[290px]"
+      className="mx-auto flex w-full max-w-[560px] flex-col gap-3 md:mx-0 md:w-[260px] md:max-w-none lg:w-[290px]"
     >
-      {/* Top HUD Pills: Timer, Hearts, and Combo Badge */}
+      {/* Top HUD Pills: Timer, Try #N, 5 Hearts (or Free Play), and Combo Badge */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         {/* Timer Pill */}
-        <div className="game-card inline-flex items-center gap-2 rounded-2xl px-3.5 py-2">
+        <div className="game-card inline-flex items-center gap-1.5 rounded-2xl px-3 py-2">
           <IconClock className="h-4 w-4 text-[var(--ink-muted)]" />
           <span className="font-tabular text-sm font-extrabold text-[var(--ink-primary)]">
             {formatDuration(elapsedSeconds)}
           </span>
         </div>
 
-        {/* Hearts / Casual Pill */}
-        <div className="game-card inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2">
-          {casualMode ? (
-            <>
-              <IconInfinity className="h-4 w-4 text-[var(--accent-teal)]" />
-              <span className="font-tabular text-xs font-extrabold text-[var(--accent-teal)]">
-                Casual
-              </span>
-            </>
-          ) : (
-            <div className="flex items-center gap-1" aria-label={`${livesLeft} of 3 hearts remaining`}>
-              {[0, 1, 2].map((i) => {
-                const alive = i < livesLeft;
-                return (
-                  <IconHeart
-                    key={i}
-                    filled={alive}
-                    className={`h-4 w-4 transition-all ${
-                      alive ? 'text-[var(--accent-rose)]' : 'text-[var(--border-card-lip)]'
-                    }`}
-                  />
-                );
-              })}
-            </div>
-          )}
-        </div>
+        {/* Try #N Pill (Solo) or Free Play Pill (Endless) */}
+        {isEndless ? (
+          <div className="game-card inline-flex items-center gap-1.5 rounded-2xl px-3 py-2">
+            <IconInfinity className="h-4 w-4 text-[var(--accent-teal)]" />
+            <span className="text-xs font-extrabold text-[var(--accent-teal)]">Free Play</span>
+          </div>
+        ) : (
+          <div className="game-card inline-flex items-center gap-1.5 rounded-2xl px-3 py-2">
+            <span className="font-tabular text-xs font-extrabold text-[var(--ink-secondary)]">
+              Try #{tryCount}
+            </span>
+          </div>
+        )}
 
         {/* Live Combo Streak Badge (when active >= 2) */}
         {streak >= 2 && (
           <div className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-teal)] px-3 py-1.5 font-tabular text-xs font-extrabold text-white shadow-xs">
             <IconSparkles className="h-3.5 w-3.5" />
-            <span>×{streak} Streak</span>
+            <span>×{streak}</span>
           </div>
         )}
       </div>
+
+      {/* 5 Hearts Row (Solo Mode only) */}
+      {!isEndless && (
+        <div className="game-card flex items-center justify-between rounded-2xl px-3.5 py-2.5">
+          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-secondary)]">
+            Hearts
+          </span>
+          <div className="flex items-center gap-1.5" aria-label={`${livesLeft} of ${MAX_HEARTS} hearts remaining`}>
+            {Array.from({ length: MAX_HEARTS }, (_, i) => {
+              const alive = i < livesLeft;
+              return (
+                <IconHeart
+                  key={i}
+                  filled={alive}
+                  className={`h-[18px] w-[18px] transition-all ${
+                    alive ? 'text-[var(--accent-rose)]' : 'text-[var(--border-card-lip)]'
+                  }`}
+                />
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Chunky 3×3 Tactile Number Buttons (1–9) */}
       <div className="grid grid-cols-9 gap-1 sm:gap-1.5 md:grid-cols-3 md:gap-2 lg:gap-2.5">
@@ -128,7 +141,7 @@ export function ControlPanel({
         })}
       </div>
 
-      {/* Action Buttons: Notes (N), Undo (Z), Erase, Restart */}
+      {/* Action Buttons: Notes (N), Undo (Z), Erase, Reset */}
       <div className="grid grid-cols-4 gap-2 md:grid-cols-2 lg:gap-2.5">
         <button
           type="button"
@@ -174,13 +187,25 @@ export function ControlPanel({
 
         <button
           type="button"
-          onClick={onRequestRestart}
+          onClick={onRequestReset}
           className="btn-soft-3d flex items-center justify-center gap-1.5 rounded-2xl px-2.5 py-3 text-xs font-extrabold text-[var(--ink-secondary)] hover:text-[var(--accent-rose)]"
         >
           <IconRestart className="h-4 w-4 shrink-0" />
-          <span>Restart</span>
+          <span>Reset</span>
         </button>
       </div>
+
+      {/* Endless Mode Quick Action: Next Random Board */}
+      {isEndless && onNextRandomBoard && (
+        <button
+          type="button"
+          onClick={onNextRandomBoard}
+          className="btn-teal-3d flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-xs font-extrabold"
+        >
+          <IconSparkles className="h-4 w-4" />
+          <span>Next Random Board</span>
+        </button>
+      )}
     </aside>
   );
 }

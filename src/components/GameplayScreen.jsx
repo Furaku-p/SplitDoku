@@ -9,6 +9,7 @@ import {
   isBoardSolved,
 } from '../engine/sudokuEngine.js';
 import { detectActiveVariantTags } from '../engine/variantEngine.js';
+import { MAX_HEARTS, calculateSoloScore } from '../engine/scoring.js';
 import { soundEngine } from '../engine/soundEngine.js';
 import { parseGridValues, formatDuration } from '../state/storage.js';
 import { SudokuBoard } from './SudokuBoard.jsx';
@@ -21,6 +22,7 @@ import {
   IconSettings,
   IconStar,
   IconHeart,
+  IconSparkles,
 } from './Icons.jsx';
 
 const MAX_UNDO = 200;
@@ -36,6 +38,7 @@ function cloneNotes(notes) {
 }
 
 export function GameplayScreen({
+  mode = 'solo', // 'solo' | 'endless'
   theme,
   onToggleTheme,
   folderId,
@@ -44,15 +47,20 @@ export function GameplayScreen({
   options,
   nextBoardId,
   onSaveChange,
-  onClearSave,
+  onResetBoardRetry,
+  onNextRandomBoard,
   onBackToFolder,
   onOpenNextBoard,
   onOpenRules,
   onOpenOptions,
-  onEnableCasualMode,
 }) {
+  const isEndless = mode === 'endless';
   const givensArray = useMemo(() => parseGridValues(board.givens), [board.givens]);
   const givensMask = useMemo(() => givensArray.map((v) => v !== 0), [givensArray]);
+  const emptyCellsCount = useMemo(
+    () => givensArray.filter((v) => v === 0).length,
+    [givensArray]
+  );
   const solutionArray = useMemo(() => parseGridValues(board.solution), [board.solution]);
   const activeTags = useMemo(
     () =>
@@ -62,27 +70,47 @@ export function GameplayScreen({
     [board.tags, board.variants]
   );
 
-  // Restore exact saved state on mount
+  // Restore exact saved state on mount (Solo) or fresh state (Endless)
   const [grid, setGrid] = useState(() =>
-    initialSave?.grid ? parseGridValues(initialSave.grid) : givensArray.slice()
+    !isEndless && initialSave?.grid ? parseGridValues(initialSave.grid) : givensArray.slice()
   );
   const [notes, setNotes] = useState(() =>
-    initialSave?.notes ? cloneNotes(initialSave.notes) : createEmptyNotes()
+    !isEndless && initialSave?.notes ? cloneNotes(initialSave.notes) : createEmptyNotes()
   );
   const [undoStack, setUndoStack] = useState(() =>
-    Array.isArray(initialSave?.undoStack) ? initialSave.undoStack.slice(-MAX_UNDO) : []
+    !isEndless && Array.isArray(initialSave?.undoStack)
+      ? initialSave.undoStack.slice(-MAX_UNDO)
+      : []
   );
-  const [elapsedSeconds, setElapsedSeconds] = useState(() => initialSave?.elapsedSeconds || 0);
-  const [strikes, setStrikes] = useState(() => initialSave?.strikes || 0);
-  const [streak, setStreak] = useState(() => initialSave?.streak || 0);
-  const [maxStreak, setMaxStreak] = useState(() => initialSave?.maxStreak || 0);
-  const [correctPlacements, setCorrectPlacements] = useState(
-    () => initialSave?.correctPlacements || 0
+  const [elapsedSeconds, setElapsedSeconds] = useState(() =>
+    !isEndless ? initialSave?.elapsedSeconds || 0 : 0
   );
-  const [totalAttempts, setTotalAttempts] = useState(() => initialSave?.totalAttempts || 0);
+  const [strikes, setStrikes] = useState(() => (!isEndless ? initialSave?.strikes || 0 : 0));
+  const [streak, setStreak] = useState(() => (!isEndless ? initialSave?.streak || 0 : 0));
+  const [maxStreak, setMaxStreak] = useState(() =>
+    !isEndless ? initialSave?.maxStreak || 0 : 0
+  );
+  const [correctPlacements, setCorrectPlacements] = useState(() =>
+    !isEndless ? initialSave?.correctPlacements || 0 : 0
+  );
+  const [totalAttempts, setTotalAttempts] = useState(() =>
+    !isEndless ? initialSave?.totalAttempts || 0 : 0
+  );
+  const [tryCount, setTryCount] = useState(() => (!isEndless ? initialSave?.tryCount || 1 : 1));
+  const [hasClearedOnce, setHasClearedOnce] = useState(() =>
+    !isEndless ? Boolean(initialSave?.hasClearedOnce || initialSave?.status === 'completed') : false
+  );
+  const [highScore, setHighScore] = useState(() => (!isEndless ? initialSave?.highScore || 0 : 0));
+  const [bestStars, setBestStars] = useState(() => (!isEndless ? initialSave?.bestStars || 0 : 0));
+  const [scoreBreakdown, setScoreBreakdown] = useState(() =>
+    !isEndless ? initialSave?.lastScoreBreakdown || null : null
+  );
+  const [isNewHighScore, setIsNewHighScore] = useState(false);
+
   const [status, setStatus] = useState(() => {
+    if (isEndless) return 'playing';
     if (initialSave?.status === 'completed') return 'completed';
-    if (!options.casualMode && (initialSave?.strikes || 0) >= 3) return 'lost';
+    if ((initialSave?.strikes || 0) >= MAX_HEARTS) return 'lost';
     return 'playing';
   });
 
@@ -94,18 +122,13 @@ export function GameplayScreen({
   const [mistakeFlash, setMistakeFlash] = useState(null);
   const [boardShakeSeq, setBoardShakeSeq] = useState(0);
   const [unitPulse, setUnitPulse] = useState(null);
-  const [showRestartConfirm, setShowRestartConfirm] = useState(false);
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showVictoryModal, setShowVictoryModal] = useState(false);
   const seqRef = useRef(1);
 
-  useEffect(() => {
-    if (options.casualMode && status === 'lost') {
-      setStatus('playing');
-    }
-  }, [options.casualMode, status]);
-
   const persistState = useCallback(
     (overrides = {}) => {
+      if (isEndless || !onSaveChange) return;
       const nextGrid = overrides.grid ?? grid;
       const nextNotes = overrides.notes ?? notes;
       const nextUndo = overrides.undoStack ?? undoStack;
@@ -116,6 +139,11 @@ export function GameplayScreen({
       const nextCorrect = overrides.correctPlacements ?? correctPlacements;
       const nextAttempts = overrides.totalAttempts ?? totalAttempts;
       const nextStatus = overrides.status ?? status;
+      const nextTryCount = overrides.tryCount ?? tryCount;
+      const nextHasClearedOnce = overrides.hasClearedOnce ?? hasClearedOnce;
+      const nextHighScore = overrides.highScore ?? highScore;
+      const nextBestStars = overrides.bestStars ?? bestStars;
+      const nextBreakdown = overrides.lastScoreBreakdown ?? scoreBreakdown;
 
       const hasStarted =
         nextStatus === 'completed' ||
@@ -134,6 +162,11 @@ export function GameplayScreen({
         maxStreak: nextMaxStreak,
         correctPlacements: nextCorrect,
         totalAttempts: nextAttempts,
+        tryCount: nextTryCount,
+        hasClearedOnce: nextHasClearedOnce,
+        highScore: nextHighScore,
+        bestStars: nextBestStars,
+        lastScoreBreakdown: nextBreakdown,
         status:
           nextStatus === 'completed'
             ? 'completed'
@@ -143,6 +176,8 @@ export function GameplayScreen({
       });
     },
     [
+      isEndless,
+      onSaveChange,
       board.id,
       givensMask,
       grid,
@@ -155,7 +190,11 @@ export function GameplayScreen({
       correctPlacements,
       totalAttempts,
       status,
-      onSaveChange,
+      tryCount,
+      hasClearedOnce,
+      highScore,
+      bestStars,
+      scoreBreakdown,
     ]
   );
 
@@ -185,6 +224,11 @@ export function GameplayScreen({
     correctPlacements,
     totalAttempts,
     status,
+    tryCount,
+    hasClearedOnce,
+    highScore,
+    bestStars,
+    scoreBreakdown,
     persistState,
   ]);
 
@@ -232,15 +276,21 @@ export function GameplayScreen({
 
       const isCorrect = solutionArray[selectedIndex] === digit;
       if (!isCorrect) {
-        const nextStrikes = strikes + 1;
         const seq = seqRef.current++;
-        setStrikes(nextStrikes);
         setStreak(0);
         setTotalAttempts((t) => t + 1);
         setMistakeFlash({ index: selectedIndex, digit, seq });
         setBoardShakeSeq(seq);
 
-        if (!options.casualMode && nextStrikes >= 3) {
+        if (isEndless) {
+          // Endless / Free Play: flash red without losing hearts or Game Over
+          soundEngine.playMistake();
+          return;
+        }
+
+        const nextStrikes = strikes + 1;
+        setStrikes(nextStrikes);
+        if (nextStrikes >= MAX_HEARTS) {
           setStatus('lost');
           soundEngine.playGameOver();
         } else {
@@ -284,6 +334,25 @@ export function GameplayScreen({
 
       if (solved) {
         setStatus('completed');
+        if (!isEndless) {
+          const isFirstClear = !hasClearedOnce;
+          const heartsLeft = Math.max(1, MAX_HEARTS - strikes);
+          const breakdown = calculateSoloScore({
+            emptyCells: emptyCellsCount,
+            heartsLeft,
+            elapsedSeconds,
+            durationTier: board.estTime,
+            difficulty: board.difficulty,
+            maxStreak: nextMax,
+            isFirstClear,
+          });
+          const beaten = breakdown.totalScore > highScore;
+          setScoreBreakdown(breakdown);
+          setIsNewHighScore(beaten);
+          setHasClearedOnce(true);
+          setHighScore((prev) => Math.max(prev, breakdown.totalScore));
+          setBestStars((prev) => Math.max(prev, breakdown.stars));
+        }
         setShowVictoryModal(true);
         soundEngine.playVictory();
       } else if (completed.count > 0) {
@@ -300,10 +369,16 @@ export function GameplayScreen({
       notesMode,
       notes,
       solutionArray,
+      isEndless,
       strikes,
-      options.casualMode,
       streak,
       maxStreak,
+      hasClearedOnce,
+      emptyCellsCount,
+      elapsedSeconds,
+      board.estTime,
+      board.difficulty,
+      highScore,
     ]
   );
 
@@ -329,12 +404,14 @@ export function GameplayScreen({
     soundEngine.playErase();
   }, [status, givensMask, selectedIndex, grid, notes]);
 
+  // Undo immediately resets currentStreak to 0 (maxStreak preserved, tryCount unchanged)
   const handleUndo = useCallback(() => {
     if (status !== 'playing' || undoStack.length === 0) return;
     const prev = undoStack[undoStack.length - 1];
     setGrid(prev.grid);
     setNotes(prev.notes);
     setUndoStack((s) => s.slice(0, -1));
+    setStreak(0);
     setMistakeFlash(null);
     soundEngine.playUndo();
   }, [status, undoStack]);
@@ -344,7 +421,8 @@ export function GameplayScreen({
     soundEngine.playClick();
   }, []);
 
-  const handleRestartConfirmed = useCallback(() => {
+  // Reset board to initial givens, restore 5 hearts, reset streak/maxStreak/timer, tryCount + 1
+  const handleResetConfirmed = useCallback(() => {
     setGrid(givensArray.slice());
     setNotes(createEmptyNotes());
     setUndoStack([]);
@@ -358,15 +436,22 @@ export function GameplayScreen({
     setMistakeFlash(null);
     setUnitPulse(null);
     setShowVictoryModal(false);
-    setShowRestartConfirm(false);
-    onClearSave(board.id);
+    setShowResetConfirm(false);
+    setIsNewHighScore(false);
+
+    if (!isEndless) {
+      setTryCount((prev) => prev + 1);
+      if (onResetBoardRetry) {
+        onResetBoardRetry(board.id, givensArray);
+      }
+    }
     soundEngine.playClick();
-  }, [board.id, givensArray, onClearSave]);
+  }, [isEndless, board.id, givensArray, onResetBoardRetry]);
 
   // Full keyboard support: 1–9, Arrows, Backspace/Delete, N, Z
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (showRestartConfirm) return;
+      if (showResetConfirm) return;
       if (e.metaKey || e.ctrlKey || e.altKey) {
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
           e.preventDefault();
@@ -425,11 +510,9 @@ export function GameplayScreen({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showRestartConfirm, handleInputDigit, handleErase, handleToggleNotes, handleUndo]);
+  }, [showResetConfirm, handleInputDigit, handleErase, handleToggleNotes, handleUndo]);
 
   const remainingCounts = useMemo(() => getRemainingDigitCounts(grid), [grid]);
-  const accuracy = totalAttempts === 0 ? 100 : Math.round((correctPlacements / totalAttempts) * 100);
-  const starsEarned = strikes === 0 ? 3 : strikes === 1 ? 2 : 1;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -458,6 +541,16 @@ export function GameplayScreen({
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
+            {isEndless && onNextRandomBoard && (
+              <button
+                type="button"
+                onClick={onNextRandomBoard}
+                className="btn-teal-3d hidden items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold sm:inline-flex"
+              >
+                <IconSparkles className="h-3.5 w-3.5" />
+                <span>Next Random</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onOpenRules(activeTags)}
@@ -485,17 +578,30 @@ export function GameplayScreen({
           <div className="game-card mx-auto mb-4 flex w-full max-w-[880px] flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3">
             <div className="flex items-center gap-2 text-sm font-extrabold text-[var(--accent-teal)]">
               <IconStar filled className="h-4 w-4 text-[var(--accent-amber)]" />
-              <span>Cleared in {formatDuration(elapsedSeconds)}</span>
+              <span>
+                {isEndless
+                  ? `Solved in ${formatDuration(elapsedSeconds)}`
+                  : `Cleared · High Score ${highScore.toLocaleString()} pts`}
+              </span>
             </div>
             <div className="flex items-center gap-2">
+              {!isEndless && scoreBreakdown && (
+                <button
+                  type="button"
+                  onClick={() => setShowVictoryModal(true)}
+                  className="btn-soft-3d rounded-xl px-3 py-1.5 text-xs font-bold"
+                >
+                  Score Summary
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => setShowRestartConfirm(true)}
+                onClick={() => (isEndless && onNextRandomBoard ? onNextRandomBoard() : setShowResetConfirm(true))}
                 className="btn-soft-3d rounded-xl px-3 py-1.5 text-xs font-bold"
               >
-                Play Again
+                {isEndless ? 'Next Random Board' : 'Replay Board'}
               </button>
-              {nextBoardId && (
+              {!isEndless && nextBoardId && (
                 <button
                   type="button"
                   onClick={() => onOpenNextBoard(folderId, nextBoardId)}
@@ -525,10 +631,11 @@ export function GameplayScreen({
           </div>
 
           <ControlPanel
+            isEndless={isEndless}
             elapsedSeconds={elapsedSeconds}
             strikes={strikes}
             streak={streak}
-            casualMode={options.casualMode}
+            tryCount={tryCount}
             notesMode={notesMode}
             canUndo={undoStack.length > 0}
             isPlaying={status === 'playing'}
@@ -538,38 +645,41 @@ export function GameplayScreen({
             onToggleNotes={handleToggleNotes}
             onUndo={handleUndo}
             onErase={handleErase}
-            onRequestRestart={() => setShowRestartConfirm(true)}
+            onRequestReset={() => setShowResetConfirm(true)}
+            onNextRandomBoard={isEndless ? onNextRandomBoard : null}
           />
         </div>
       </main>
 
-      {/* Restart Board Confirmation Modal */}
-      {showRestartConfirm && (
+      {/* Reset Board Confirmation Modal */}
+      {showResetConfirm && (
         <div
           role="dialog"
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs"
-          onClick={() => setShowRestartConfirm(false)}
+          onClick={() => setShowResetConfirm(false)}
         >
           <div
             className="game-card animate-modal-enter w-full max-w-sm rounded-3xl p-6 text-center"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="text-lg font-black text-[var(--ink-primary)]">Restart this board?</h2>
+            <h2 className="text-lg font-black text-[var(--ink-primary)]">Reset this board?</h2>
             <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
-              Your numbers, notes, and timer on “{board.title}” will start fresh.
+              {isEndless
+                ? 'Your placed digits, notes, and timer will restart from 00:00.'
+                : `Resets digits, restores all ${MAX_HEARTS} hearts, clears timer & streaks, and starts Try #${tryCount + 1}.`}
             </p>
             <div className="mt-5 flex gap-2.5">
               <button
                 type="button"
-                onClick={handleRestartConfirmed}
+                onClick={handleResetConfirmed}
                 className="btn-primary-3d flex-1 rounded-2xl px-4 py-2.5 text-xs font-extrabold"
               >
-                Restart
+                Reset Board
               </button>
               <button
                 type="button"
-                onClick={() => setShowRestartConfirm(false)}
+                onClick={() => setShowResetConfirm(false)}
                 className="btn-soft-3d flex-1 rounded-2xl px-4 py-2.5 text-xs font-bold"
               >
                 Cancel
@@ -579,94 +689,172 @@ export function GameplayScreen({
         </div>
       )}
 
-      {/* Cheerful Stage Clear Victory Modal */}
+      {/* Victory Summary Modal (Solo Scoring Breakdown OR Endless Zen Clear) */}
       {showVictoryModal && (
         <div
           role="dialog"
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs"
         >
-          <div className="game-card animate-modal-enter w-full max-w-md rounded-3xl p-7 text-center">
-            {/* 3 Bouncing Stars */}
-            <div className="flex items-center justify-center gap-2">
-              {[1, 2, 3].map((n) => (
-                <IconStar
-                  key={n}
-                  filled={n <= starsEarned}
-                  className={`animate-star-bounce ${
-                    n === 2 ? 'h-11 w-11 -translate-y-1.5' : 'h-9 w-9'
-                  } ${
-                    n <= starsEarned
-                      ? 'text-[var(--accent-amber)]'
-                      : 'text-[var(--border-card-lip)]'
-                  }`}
-                />
-              ))}
-            </div>
-
-            <div className="mt-3 text-xs font-extrabold uppercase tracking-widest text-[var(--accent-teal)]">
-              Stage Clear!
-            </div>
-            <h2 className="mt-1 text-2xl font-black tracking-tight text-[var(--ink-primary)]">
-              {board.title}
-            </h2>
-
-            <div className="mt-5 grid grid-cols-3 gap-2.5">
-              <div className="rounded-2xl bg-[var(--bg-subtle)] p-3">
-                <div className="font-tabular text-base font-black text-[var(--ink-primary)]">
-                  {formatDuration(elapsedSeconds)}
-                </div>
-                <div className="mt-0.5 text-[11px] font-bold text-[var(--ink-secondary)]">Time</div>
+          {isEndless ? (
+            <div className="game-card animate-modal-enter w-full max-w-md rounded-3xl p-7 text-center">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--accent-teal)]/15 text-[var(--accent-teal)]">
+                <IconSparkles className="h-7 w-7" />
               </div>
-              <div className="rounded-2xl bg-[var(--bg-subtle)] p-3">
-                <div className="font-tabular text-base font-black text-[var(--accent-teal)]">
-                  {accuracy}%
-                </div>
-                <div className="mt-0.5 text-[11px] font-bold text-[var(--ink-secondary)]">
-                  Accuracy
-                </div>
+              <div className="mt-3 text-xs font-extrabold uppercase tracking-widest text-[var(--accent-teal)]">
+                Endless Board Solved!
               </div>
-              <div className="rounded-2xl bg-[var(--bg-subtle)] p-3">
-                <div className="font-tabular text-base font-black text-[var(--accent-coral)]">
-                  ×{maxStreak}
-                </div>
-                <div className="mt-0.5 text-[11px] font-bold text-[var(--ink-secondary)]">
-                  Best Streak
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-6 flex flex-col gap-2.5">
-              {nextBoardId && (
+              <h2 className="mt-1 text-2xl font-black text-[var(--ink-primary)]">{board.title}</h2>
+              <p className="mt-2 font-tabular text-sm font-bold text-[var(--ink-secondary)]">
+                Time: {formatDuration(elapsedSeconds)} · Max Streak: ×{maxStreak}
+              </p>
+              <div className="mt-6 flex flex-col gap-2.5">
+                {onNextRandomBoard && (
+                  <button
+                    type="button"
+                    onClick={onNextRandomBoard}
+                    className="btn-teal-3d w-full rounded-2xl px-5 py-3.5 text-sm font-extrabold"
+                  >
+                    Next Random Board →
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => onOpenNextBoard(folderId, nextBoardId)}
-                  className="btn-teal-3d w-full rounded-2xl px-5 py-3.5 text-sm font-extrabold"
+                  onClick={onBackToFolder}
+                  className="btn-soft-3d w-full rounded-2xl px-5 py-3 text-sm font-bold"
                 >
-                  Next Board →
+                  Back to Variants
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={onBackToFolder}
-                className="btn-soft-3d w-full rounded-2xl px-5 py-3 text-sm font-bold"
-              >
-                Back to Pack
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowVictoryModal(false)}
-                className="py-1 text-xs font-bold text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
-              >
-                View Solved Board
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setShowVictoryModal(false)}
+                  className="py-1 text-xs font-bold text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                >
+                  Inspect Solved Board
+                </button>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="game-card animate-modal-enter max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl p-6 text-center">
+              {/* Earned Stars */}
+              <div className="flex items-center justify-center gap-2">
+                {[1, 2, 3].map((n) => {
+                  const earned = n <= (scoreBreakdown?.stars ?? 0);
+                  return (
+                    <IconStar
+                      key={n}
+                      filled={earned}
+                      className={`animate-star-bounce ${
+                        n === 2 ? 'h-11 w-11 -translate-y-1.5' : 'h-9 w-9'
+                      } ${
+                        earned ? 'text-[var(--accent-amber)]' : 'text-[var(--border-card-lip)]'
+                      }`}
+                    />
+                  );
+                })}
+              </div>
+
+              <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5">
+                {scoreBreakdown?.isFirstClear && (
+                  <span className="rounded-full bg-[var(--accent-coral)] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">
+                    First-Time Clear Bonus!
+                  </span>
+                )}
+                {isNewHighScore && (
+                  <span className="rounded-full bg-[var(--accent-teal)] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">
+                    New High Score
+                  </span>
+                )}
+              </div>
+
+              <h2 className="mt-2 text-2xl font-black tracking-tight text-[var(--ink-primary)]">
+                {board.title}
+              </h2>
+              <div className="mt-1 font-tabular text-3xl font-black text-[var(--accent-coral)]">
+                {(scoreBreakdown?.totalScore ?? 0).toLocaleString()} <span className="text-sm font-bold text-[var(--ink-secondary)]">pts</span>
+              </div>
+
+              {/* Exact Score Breakdown Table */}
+              {scoreBreakdown && (
+                <div className="mt-4 divide-y divide-[var(--border-card)] rounded-2xl border border-[var(--border-card)] bg-[var(--bg-subtle)]/70 px-4 py-1 text-left text-xs">
+                  <div className="flex items-center justify-between py-2">
+                    <span className="font-semibold text-[var(--ink-secondary)]">
+                      Remaining Hearts ({scoreBreakdown.heartsLeft}/{MAX_HEARTS} ♥)
+                      {scoreBreakdown.isFirstClear ? ' ×2' : ''}
+                    </span>
+                    <span className="font-tabular font-extrabold text-[var(--ink-primary)]">
+                      +{scoreBreakdown.heartScore.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between py-2">
+                    <span className="font-semibold text-[var(--ink-secondary)]">
+                      Time Bonus ({formatDuration(elapsedSeconds)} · {scoreBreakdown.tier})
+                    </span>
+                    <span className="font-tabular font-extrabold text-[var(--ink-primary)]">
+                      +{scoreBreakdown.timeScore.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between py-2">
+                    <span className="font-semibold text-[var(--ink-secondary)]">
+                      Max Streak (×{maxStreak} / {emptyCellsCount})
+                    </span>
+                    <span className="font-tabular font-extrabold text-[var(--ink-primary)]">
+                      +{scoreBreakdown.streakScore.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between py-2">
+                    <span className="font-semibold text-[var(--ink-secondary)]">
+                      Difficulty ({scoreBreakdown.difficulty})
+                      {scoreBreakdown.isFirstClear ? ' ×3' : ''}
+                    </span>
+                    <span className="font-tabular font-extrabold text-[var(--ink-primary)]">
+                      +{scoreBreakdown.diffScore.toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              <div className="mt-5 flex flex-col gap-2">
+                {nextBoardId && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenNextBoard(folderId, nextBoardId)}
+                    className="btn-teal-3d w-full rounded-2xl px-5 py-3 text-sm font-extrabold"
+                  >
+                    Next Board →
+                  </button>
+                )}
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={handleResetConfirmed}
+                    className="btn-soft-3d rounded-2xl px-4 py-2.5 text-xs font-bold"
+                  >
+                    Replay (Try #{tryCount + 1})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onBackToFolder}
+                    className="btn-soft-3d rounded-2xl px-4 py-2.5 text-xs font-bold"
+                  >
+                    Back to Pack
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowVictoryModal(false)}
+                  className="py-1 text-xs font-bold text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                >
+                  Inspect Solved Board
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
-      {/* Out of Hearts Modal */}
-      {status === 'lost' && (
+      {/* Game Over Modal (Solo 0/5 Hearts) */}
+      {!isEndless && status === 'lost' && (
         <div
           role="dialog"
           aria-modal="true"
@@ -676,33 +864,23 @@ export function GameplayScreen({
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--accent-rose)]/15 text-[var(--accent-rose)]">
               <IconHeart filled={false} className="h-7 w-7" />
             </div>
-            <h2 className="mt-3 text-2xl font-black text-[var(--ink-primary)]">Out of Hearts</h2>
+            <h2 className="mt-3 text-2xl font-black text-[var(--ink-primary)]">Game Over</h2>
             <p className="mt-1.5 text-sm text-[var(--ink-secondary)]">
-              Switch to Casual Mode to keep solving “{board.title}”, or try again fresh!
+              You ran out of all {MAX_HEARTS} hearts on “{board.title}” (Try #{tryCount}).
             </p>
 
             <div className="mt-6 flex flex-col gap-2.5">
               <button
                 type="button"
-                onClick={() => {
-                  onEnableCasualMode();
-                  setStatus('playing');
-                }}
-                className="btn-teal-3d w-full rounded-2xl px-5 py-3.5 text-sm font-extrabold"
+                onClick={handleResetConfirmed}
+                className="btn-primary-3d w-full rounded-2xl px-5 py-3.5 text-sm font-extrabold"
               >
-                Continue in Casual Mode
-              </button>
-              <button
-                type="button"
-                onClick={handleRestartConfirmed}
-                className="btn-primary-3d w-full rounded-2xl px-5 py-3 text-sm font-extrabold"
-              >
-                Try Again
+                Try Again (Start Try #{tryCount + 1})
               </button>
               <button
                 type="button"
                 onClick={onBackToFolder}
-                className="py-1 text-xs font-bold text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                className="btn-soft-3d w-full rounded-2xl px-5 py-3 text-sm font-bold"
               >
                 Back to Pack
               </button>

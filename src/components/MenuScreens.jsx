@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { VARIANT_FOLDERS, VARIANT_MAP } from '../data/variantCatalog.js';
-import { getBoardCompletionStats, formatDuration } from '../state/storage.js';
+import { getBoardCompletionStats, formatDuration, normalizeDurationTier } from '../state/storage.js';
 import { detectActiveVariantTags } from '../engine/variantEngine.js';
 import {
   SudoVerseEmblem,
@@ -19,6 +19,9 @@ import {
   IconStar,
   IconLock,
   IconTrophy,
+  IconInfinity,
+  IconSparkles,
+  IconRestart,
 } from './Icons.jsx';
 
 const DIFF_STYLE = {
@@ -277,12 +280,13 @@ export function ModeSelectScreen({
   totalCompleted,
   totalBoards,
   onSelectSolo,
+  onSelectEndless,
   onBack,
 }) {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="px-4 py-4 sm:px-6">
-        <div className="mx-auto flex max-w-5xl items-center justify-between">
+        <div className="mx-auto flex max-w-6xl items-center justify-between">
           <button
             type="button"
             onClick={onBack}
@@ -298,9 +302,9 @@ export function ModeSelectScreen({
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 pb-12 pt-4 sm:px-6">
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-          {/* 1. SOLO — Active Illustrated Game Card */}
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 pb-12 pt-4 sm:px-6">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {/* 1. SOLO — Active Campaign Card */}
           <button
             type="button"
             onClick={onSelectSolo}
@@ -308,7 +312,7 @@ export function ModeSelectScreen({
           >
             <div className="flex w-full items-center justify-between">
               <span className="rounded-full bg-[var(--diff-easy-bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--diff-easy-text)]">
-                Playable
+                5 Hearts · Scored
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 font-tabular text-xs font-bold text-[var(--ink-primary)]">
                 <IconStar filled className="h-3.5 w-3.5 text-[var(--accent-amber)]" />
@@ -316,8 +320,8 @@ export function ModeSelectScreen({
               </span>
             </div>
 
-            <div className="my-6 flex h-24 w-24 items-center justify-center rounded-3xl bg-[var(--bg-subtle)] transition-transform group-hover:scale-105">
-              <SoloCardIllustration className="h-16 w-16" />
+            <div className="my-5 flex h-20 w-20 items-center justify-center rounded-3xl bg-[var(--bg-subtle)] transition-transform group-hover:scale-105">
+              <SoloCardIllustration className="h-14 w-14" />
             </div>
 
             <div>
@@ -325,16 +329,47 @@ export function ModeSelectScreen({
                 SOLO
               </h2>
               <p className="mt-1 text-xs font-medium text-[var(--ink-secondary)]">
-                13 handcrafted variant puzzle packs
+                13 variant packs with stars, streaks & high scores
               </p>
             </div>
 
-            <div className="btn-primary-3d mt-6 w-full rounded-2xl py-3 text-sm font-extrabold">
+            <div className="btn-primary-3d mt-5 w-full rounded-2xl py-3 text-sm font-extrabold">
               Play Solo
             </div>
           </button>
 
-          {/* 2. CO-OP — Playful Locked Card */}
+          {/* 2. ENDLESS / FREE PLAY — Active Zen Randomizer Card */}
+          <button
+            type="button"
+            onClick={onSelectEndless}
+            className="game-card-interactive group flex flex-col items-center justify-between rounded-3xl p-6 text-center"
+          >
+            <div className="flex w-full items-center justify-between">
+              <span className="rounded-full bg-[var(--accent-teal)]/15 px-2.5 py-1 text-[11px] font-bold text-[var(--accent-teal)]">
+                Zen · No Hearts
+              </span>
+              <IconInfinity className="h-4 w-4 text-[var(--accent-teal)]" />
+            </div>
+
+            <div className="my-5 flex h-20 w-20 items-center justify-center rounded-3xl bg-[var(--accent-teal)]/15 text-[var(--accent-teal)] transition-transform group-hover:scale-105">
+              <IconSparkles className="h-9 w-9" />
+            </div>
+
+            <div>
+              <h2 className="text-xl font-black tracking-tight text-[var(--ink-primary)]">
+                ENDLESS
+              </h2>
+              <p className="mt-1 text-xs font-medium text-[var(--ink-secondary)]">
+                Free Play randomizer · Instant puzzles, zero pressure
+              </p>
+            </div>
+
+            <div className="btn-teal-3d mt-5 w-full rounded-2xl py-3 text-sm font-extrabold">
+              Free Play
+            </div>
+          </button>
+
+          {/* 3. CO-OP — Playful Locked Card */}
           <div className="game-card flex flex-col items-center justify-between rounded-3xl p-6 text-center opacity-80">
             <div className="flex w-full items-center justify-between">
               <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-secondary)]">
@@ -343,8 +378,8 @@ export function ModeSelectScreen({
               <IconLock className="h-4 w-4 text-[var(--ink-muted)]" />
             </div>
 
-            <div className="my-6 flex h-24 w-24 items-center justify-center rounded-3xl bg-[var(--bg-subtle)] text-[var(--ink-muted)]">
-              <IconLock className="h-10 w-10" />
+            <div className="my-5 flex h-20 w-20 items-center justify-center rounded-3xl bg-[var(--bg-subtle)] text-[var(--ink-muted)]">
+              <IconLock className="h-9 w-9" />
             </div>
 
             <div>
@@ -356,12 +391,12 @@ export function ModeSelectScreen({
               </p>
             </div>
 
-            <div className="mt-6 w-full rounded-2xl border border-dashed border-[var(--border-card-lip)] bg-[var(--bg-subtle)] px-3 py-2.5 text-xs font-bold text-[var(--ink-secondary)]">
+            <div className="mt-5 w-full rounded-2xl border border-dashed border-[var(--border-card-lip)] bg-[var(--bg-subtle)] px-3 py-2.5 text-xs font-bold text-[var(--ink-secondary)]">
               2-Player Bomb Mode — Coming Soon
             </div>
           </div>
 
-          {/* 3. VS DUEL — Playful Locked Card */}
+          {/* 4. VS DUEL — Playful Locked Card */}
           <div className="game-card flex flex-col items-center justify-between rounded-3xl p-6 text-center opacity-80">
             <div className="flex w-full items-center justify-between">
               <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-secondary)]">
@@ -370,8 +405,8 @@ export function ModeSelectScreen({
               <IconLock className="h-4 w-4 text-[var(--ink-muted)]" />
             </div>
 
-            <div className="my-6 flex h-24 w-24 items-center justify-center rounded-3xl bg-[var(--bg-subtle)] text-[var(--accent-amber)]">
-              <IconTrophy className="h-10 w-10 opacity-75" />
+            <div className="my-5 flex h-20 w-20 items-center justify-center rounded-3xl bg-[var(--bg-subtle)] text-[var(--accent-amber)]">
+              <IconTrophy className="h-9 w-9 opacity-75" />
             </div>
 
             <div>
@@ -383,10 +418,98 @@ export function ModeSelectScreen({
               </p>
             </div>
 
-            <div className="mt-6 w-full rounded-2xl border border-dashed border-[var(--border-card-lip)] bg-[var(--bg-subtle)] px-3 py-2.5 text-xs font-bold text-[var(--ink-secondary)]">
+            <div className="mt-5 w-full rounded-2xl border border-dashed border-[var(--border-card-lip)] bg-[var(--bg-subtle)] px-3 py-2.5 text-xs font-bold text-[var(--ink-secondary)]">
               1v1 Mode — Coming Soon
             </div>
           </div>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* 3B. ENDLESS / FREE PLAY VARIANT HUB (13 Instant Randomizer Folders)        */
+/* -------------------------------------------------------------------------- */
+
+export function EndlessHubScreen({
+  theme,
+  onToggleTheme,
+  onBack,
+  onLaunchEndlessVariant,
+  onOpenOptions,
+}) {
+  return (
+    <div className="flex min-h-screen flex-col">
+      <header className="sticky top-0 z-20 border-b border-[var(--border-card)] bg-[var(--bg-canvas)]/95 backdrop-blur-xs">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5 px-4 py-3.5 sm:px-6">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={onBack}
+              className="btn-soft-3d inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold"
+            >
+              <IconArrowLeft className="h-4 w-4" />
+              <span>Modes</span>
+            </button>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-lg font-black tracking-tight text-[var(--ink-primary)] sm:text-xl">
+                  Endless Free Play
+                </h1>
+                <span className="rounded-full bg-[var(--accent-teal)]/15 px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--accent-teal)]">
+                  No Hearts · Instant
+                </span>
+              </div>
+              <p className="hidden text-xs text-[var(--ink-secondary)] sm:block">
+                Pick any variant to generate and launch a fresh randomized 9×9 board immediately
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <ThemeToggleButton theme={theme} onToggle={onToggleTheme} />
+            <button
+              type="button"
+              onClick={onOpenOptions}
+              aria-label="Options"
+              className="btn-soft-3d flex h-10 w-10 items-center justify-center rounded-xl text-[var(--ink-secondary)]"
+            >
+              <IconSettings className="h-[18px] w-[18px]" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {VARIANT_FOLDERS.map((folder) => (
+            <button
+              key={folder.id}
+              type="button"
+              onClick={() => onLaunchEndlessVariant(folder.id)}
+              className="game-card-interactive group flex flex-col justify-between rounded-2xl p-4 text-left"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--bg-subtle)] transition-transform group-hover:scale-105">
+                  <VariantSymbol variantId={folder.id} size={26} />
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-teal)]/15 px-2.5 py-1 text-[11px] font-extrabold text-[var(--accent-teal)] transition-colors group-hover:bg-[var(--accent-teal)] group-hover:text-white">
+                  <IconPlay className="h-3 w-3" />
+                  <span>Play</span>
+                </span>
+              </div>
+
+              <div className="mt-3.5">
+                <h2 className="text-base font-extrabold text-[var(--ink-primary)]">
+                  {folder.shortName}
+                </h2>
+                <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                  {folder.tagline}
+                </p>
+              </div>
+            </button>
+          ))}
         </div>
       </main>
     </div>
@@ -557,11 +680,13 @@ export function FolderScreen({
   onLockDev,
   onBack,
   onOpenBoard,
+  onResetBoard,
   onOpenRules,
   onOpenStudio,
 }) {
   const folder = VARIANT_MAP[folderId] || VARIANT_FOLDERS[0];
   const [showCodePrompt, setShowCodePrompt] = useState(false);
+  const [confirmResetId, setConfirmResetId] = useState(null);
   const handleTitleTap = useRapidTapTrigger(!devMode, () => setShowCodePrompt(true));
 
   return (
@@ -645,12 +770,28 @@ export function FolderScreen({
                 ? board.tags
                 : detectActiveVariantTags(board.variants);
 
+            const canReset =
+              stats.status === 'in_progress' ||
+              stats.status === 'completed' ||
+              stats.elapsedSeconds > 0 ||
+              stats.strikes > 0;
+            const isConfirmingReset = confirmResetId === board.id;
+
             return (
-              <button
+              <div
                 key={board.id}
-                type="button"
-                onClick={() => onOpenBoard(folder.id, board.id)}
-                className="game-card-interactive group flex flex-col justify-between rounded-2xl p-5 text-left"
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  if (!isConfirmingReset) onOpenBoard(folder.id, board.id);
+                }}
+                onKeyDown={(e) => {
+                  if (!isConfirmingReset && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    onOpenBoard(folder.id, board.id);
+                  }
+                }}
+                className="game-card-interactive group flex cursor-pointer flex-col justify-between rounded-2xl p-5 text-left"
               >
                 <div>
                   {/* Top Row: Mode Symbol Icon(s) + Difficulty Badge */}
@@ -675,47 +816,128 @@ export function FolderScreen({
                     </span>
                   </div>
 
-                  {/* Board Name + Est. Time */}
+                  {/* Board Name + Duration Tier + Try #N */}
                   <h2 className="mt-4 text-lg font-extrabold text-[var(--ink-primary)]">
                     {board.title}
                   </h2>
 
-                  <div className="mt-1.5 inline-flex items-center gap-1.5 font-tabular text-xs font-semibold text-[var(--ink-secondary)]">
-                    <IconClock className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
-                    <span>{board.estTime || '~5 min'}</span>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--ink-secondary)]">
+                      <IconClock className="h-3 w-3 text-[var(--ink-muted)]" />
+                      <span>{normalizeDurationTier(board.estTime)}</span>
+                    </span>
+                    <span className="font-tabular rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--ink-secondary)]">
+                      Try #{stats.tryCount}
+                    </span>
+                  </div>
+
+                  {/* High Score & 3-Star Rating Row */}
+                  <div className="mt-3 flex items-center justify-between rounded-xl bg-[var(--bg-subtle)]/65 px-3 py-2">
+                    <div className="flex items-center gap-0.5" aria-label={`${stats.bestStars} of 3 stars`}>
+                      {[1, 2, 3].map((n) => (
+                        <IconStar
+                          key={n}
+                          filled={n <= stats.bestStars}
+                          className={`h-4 w-4 ${
+                            n <= stats.bestStars
+                              ? 'text-[var(--accent-amber)]'
+                              : 'text-[var(--border-card-lip)]'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <span className="font-tabular text-xs font-extrabold text-[var(--ink-primary)]">
+                      {stats.highScore > 0 ? `${stats.highScore.toLocaleString()} pts` : 'No score yet'}
+                    </span>
                   </div>
                 </div>
 
-                {/* Play / Resume / Cleared Action Strip */}
-                <div className="mt-5 flex items-center justify-between border-t border-[var(--border-card)] pt-3.5">
-                  {stats.status === 'completed' ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-teal)]/15 px-3 py-1 text-xs font-extrabold text-[var(--accent-teal)]">
-                      <span>Cleared</span>
-                      <IconStar filled className="h-3.5 w-3.5" />
-                    </span>
-                  ) : stats.status === 'in_progress' ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-coral)]/15 px-3 py-1 font-tabular text-xs font-extrabold text-[var(--accent-coral)]">
-                      <span>Resume • {formatDuration(stats.elapsedSeconds)}</span>
-                    </span>
+                {/* Play / Resume / Cleared Action Strip + Inline Reset */}
+                <div
+                  className="mt-4 border-t border-[var(--border-card)] pt-3.5"
+                  onClick={(e) => {
+                    if (isConfirmingReset) e.stopPropagation();
+                  }}
+                >
+                  {isConfirmingReset ? (
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--accent-rose)]/45 bg-[var(--accent-rose)]/10 px-2.5 py-1.5">
+                      <span className="text-[11px] font-extrabold text-[var(--ink-primary)]">
+                        Confirm Reset?
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (onResetBoard) onResetBoard(board.id, board.givens);
+                            setConfirmResetId(null);
+                          }}
+                          className="rounded-lg bg-[var(--accent-rose)] px-2.5 py-1 text-[11px] font-extrabold text-white hover:opacity-90"
+                        >
+                          Reset
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setConfirmResetId(null);
+                          }}
+                          className="rounded-lg border border-[var(--border-card)] bg-[var(--bg-card)] px-2 py-1 text-[11px] font-bold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
                   ) : (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-xs font-extrabold text-[var(--ink-primary)] transition-colors group-hover:bg-[var(--accent-coral)] group-hover:text-white">
-                      <IconPlay className="h-3 w-3" />
-                      <span>Play</span>
-                    </span>
-                  )}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        {stats.status === 'completed' ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-teal)]/15 px-3 py-1 text-xs font-extrabold text-[var(--accent-teal)]">
+                            <span>Cleared</span>
+                            <IconStar filled className="h-3.5 w-3.5" />
+                          </span>
+                        ) : stats.status === 'in_progress' ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-coral)]/15 px-3 py-1 font-tabular text-xs font-extrabold text-[var(--accent-coral)]">
+                            <span>Resume • {formatDuration(stats.elapsedSeconds)}</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-xs font-extrabold text-[var(--ink-primary)] transition-colors group-hover:bg-[var(--accent-coral)] group-hover:text-white">
+                            <IconPlay className="h-3 w-3" />
+                            <span>Play</span>
+                          </span>
+                        )}
 
-                  {stats.status === 'in_progress' && (
-                    <span className="font-tabular text-xs font-bold text-[var(--ink-secondary)]">
-                      {stats.percent}%
-                    </span>
-                  )}
-                  {stats.status === 'completed' && (
-                    <span className="font-tabular text-xs font-semibold text-[var(--ink-secondary)]">
-                      {formatDuration(stats.elapsedSeconds)}
-                    </span>
+                        {canReset && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setConfirmResetId(board.id);
+                            }}
+                            title={`Reset ${board.title}`}
+                            aria-label={`Reset ${board.title}`}
+                            className="btn-soft-3d inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold text-[var(--ink-secondary)] hover:text-[var(--accent-rose)]"
+                          >
+                            <IconRestart className="h-3 w-3" />
+                            <span>Reset</span>
+                          </button>
+                        )}
+                      </div>
+
+                      {stats.status === 'in_progress' && (
+                        <span className="font-tabular text-xs font-bold text-[var(--ink-secondary)]">
+                          {stats.percent}%
+                        </span>
+                      )}
+                      {stats.status === 'completed' && (
+                        <span className="font-tabular text-xs font-semibold text-[var(--ink-secondary)]">
+                          {formatDuration(stats.elapsedSeconds)}
+                        </span>
+                      )}
+                    </div>
                   )}
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>

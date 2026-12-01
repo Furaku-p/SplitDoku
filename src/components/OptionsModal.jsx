@@ -113,12 +113,6 @@ export function OptionsModal({ isOpen, options, onUpdateOptions, onResetProgress
             onChange={(val) => onUpdateOptions({ clickSfx: val })}
           />
           <ToggleRow
-            label="Casual Mode (∞ Hearts)"
-            description={options.casualMode ? 'Unlimited mistakes enabled' : 'Standard 3-Heart limit'}
-            checked={options.casualMode}
-            onChange={(val) => onUpdateOptions({ casualMode: val })}
-          />
-          <ToggleRow
             label="Show Coordinates (A–I / 1–9)"
             description="Row and column labels around the grid"
             checked={options.showCoords}
@@ -126,20 +120,24 @@ export function OptionsModal({ isOpen, options, onUpdateOptions, onResetProgress
           />
         </div>
 
+        {/* Prominent Reset All Progress Section (preserves Board Studio custom boards) */}
         <div className="mt-5 border-t border-[var(--border-card)] pt-4">
           {!confirmReset ? (
             <button
               type="button"
               onClick={() => setConfirmReset(true)}
-              className="btn-soft-3d inline-flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold text-[var(--accent-rose)]"
+              className="btn-soft-3d inline-flex w-full items-center justify-center gap-2 rounded-2xl border-[var(--accent-rose)]/45 px-4 py-3 text-xs font-extrabold text-[var(--accent-rose)]"
             >
               <IconTrash className="h-4 w-4" />
               <span>Reset All Progress</span>
             </button>
           ) : (
-            <div className="rounded-2xl border border-[var(--accent-rose)]/45 bg-[var(--accent-rose)]/10 p-3.5 text-center">
-              <p className="text-xs font-semibold text-[var(--ink-primary)]">
-                Clear all saved boards, timers, and stars?
+            <div className="rounded-2xl border border-[var(--accent-rose)]/55 bg-[var(--accent-rose)]/10 p-4 text-center">
+              <p className="text-xs font-bold leading-relaxed text-[var(--ink-primary)]">
+                Are you sure? This clears all scores, stars, tries, and saved board states.
+              </p>
+              <p className="mt-1 text-[11px] text-[var(--ink-secondary)]">
+                Custom boards saved in Board Studio will be kept safely.
               </p>
               <div className="mt-3 flex gap-2">
                 <button
@@ -150,7 +148,7 @@ export function OptionsModal({ isOpen, options, onUpdateOptions, onResetProgress
                   }}
                   className="flex-1 rounded-xl bg-[var(--accent-rose)] px-3 py-2 text-xs font-extrabold text-white"
                 >
-                  Confirm Reset
+                  Yes, Reset All
                 </button>
                 <button
                   type="button"

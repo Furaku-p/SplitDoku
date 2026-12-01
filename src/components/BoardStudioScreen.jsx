@@ -20,6 +20,8 @@ import {
   serializeGridValues,
   generateDefaultLevelsExportCode,
   cloneDefaultLevels,
+  DURATION_TIERS,
+  normalizeDurationTier,
 } from '../state/storage.js';
 import { SudokuBoard } from './SudokuBoard.jsx';
 import {
@@ -107,7 +109,7 @@ export function BoardStudioScreen({
   // Editable draft copy of active board
   const [title, setTitle] = useState('');
   const [difficulty, setDifficulty] = useState('Medium');
-  const [estTime, setEstTime] = useState('~5 min');
+  const [estTime, setEstTime] = useState('Medium');
   const [tags, setTags] = useState(['classic']);
   const [givens, setGivens] = useState(() => new Array(81).fill(0));
   const [solution, setSolution] = useState(() => new Array(81).fill(0));
@@ -131,7 +133,7 @@ export function BoardStudioScreen({
     if (!activeBoard) return;
     setTitle(activeBoard.title || 'Untitled Board');
     setDifficulty(activeBoard.difficulty || 'Medium');
-    setEstTime(activeBoard.estTime || '~5 min');
+    setEstTime(normalizeDurationTier(activeBoard.estTime));
     setTags(
       Array.isArray(activeBoard.tags) && activeBoard.tags.length > 0
         ? activeBoard.tags
@@ -166,7 +168,7 @@ export function BoardStudioScreen({
         ...activeBoard,
         title: (customOverrides.title ?? title).trim() || 'Untitled Board',
         difficulty: customOverrides.difficulty ?? difficulty,
-        estTime: (customOverrides.estTime ?? estTime).trim() || '~5 min',
+        estTime: normalizeDurationTier(customOverrides.estTime ?? estTime),
         tags: (customOverrides.tags ?? tags).length ? customOverrides.tags ?? tags : ['classic'],
         givens: serializeGridValues(customOverrides.givens ?? givens),
         solution: serializeGridValues(customOverrides.solution ?? solution),
@@ -454,7 +456,7 @@ export function BoardStudioScreen({
       id: `${folderId}-custom-${Date.now().toString(36)}`,
       title: `Custom Board ${folderBoards.length + 1}`,
       difficulty: 'Medium',
-      estTime: '~5 min',
+      estTime: 'Medium',
       tags: [folderId === 'hybrid' ? 'classic' : folderId],
       givens: serializeGridValues(puzzle),
       solution: serializeGridValues(sol),
@@ -720,7 +722,7 @@ export function BoardStudioScreen({
                       {idx + 1}. {b.title}
                     </div>
                     <div className="font-mono text-[10px] text-[var(--ink-secondary)]">
-                      {b.difficulty} · {b.estTime}
+                      {b.difficulty} · {normalizeDurationTier(b.estTime)}
                     </div>
                   </button>
 
@@ -1007,34 +1009,45 @@ export function BoardStudioScreen({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block font-mono text-[10px] uppercase text-[var(--ink-secondary)]">
-                  Difficulty
-                </label>
-                <select
-                  value={difficulty}
-                  onChange={(e) => setDifficulty(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-[#373f51] bg-[var(--bg-subtle)] px-2.5 py-2 text-xs font-semibold text-[var(--ink-primary)]"
-                >
-                  {DIFFICULTIES.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block font-mono text-[10px] uppercase text-[var(--ink-secondary)]">
-                  Est. Time
-                </label>
-                <input
-                  type="text"
-                  value={estTime}
-                  onChange={(e) => setEstTime(e.target.value)}
-                  placeholder="~5 min"
-                  className="mt-1 w-full rounded-xl border border-[#373f51] bg-[var(--bg-subtle)] px-2.5 py-2 font-mono text-xs text-[var(--ink-primary)]"
-                />
+            <div>
+              <label className="block font-mono text-[10px] uppercase text-[var(--ink-secondary)]">
+                Difficulty
+              </label>
+              <select
+                value={difficulty}
+                onChange={(e) => setDifficulty(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-[#373f51] bg-[var(--bg-subtle)] px-2.5 py-2 text-xs font-semibold text-[var(--ink-primary)]"
+              >
+                {DIFFICULTIES.map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <span className="block font-mono text-[10px] uppercase text-[var(--ink-secondary)]">
+                Duration
+              </span>
+              <div role="group" aria-label="Estimated Duration" className="mt-1.5 grid grid-cols-2 gap-1.5">
+                {DURATION_TIERS.map((tier) => {
+                  const active = estTime === tier;
+                  return (
+                    <button
+                      key={tier}
+                      type="button"
+                      onClick={() => setEstTime(tier)}
+                      className={`rounded-xl border px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                        active
+                          ? 'border-[var(--accent-coral)] bg-[var(--accent-coral)]/18 text-[var(--accent-coral)]'
+                          : 'border-[var(--border-card)] bg-[var(--bg-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                      }`}
+                    >
+                      {tier}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

@@ -6,45 +6,72 @@ import { normalizeVariants } from '../engine/variantEngine.js';
  * Pure SVG Variant Overlay (`viewBox="0 0 900 900"`).
  * Uses theme-adaptive CSS variables so every variant has crisp contrast
  * in both Warm Cream Light Mode and Cozy Midnight Dark Mode.
+ *
+ * Line endpoint policy:
+ * Intermediate waypoints pass through cell centers (c * 100 + 50, r * 100 + 50),
+ * while the final segment terminates ~24 SVG units short of the final cell center
+ * so converging lines never collide directly over the center digit.
  */
+
+const LINE_END_TRIM = 24;
+const BETWEEN_CIRCLE_R = 25;
+const BETWEEN_START_OFFSET = 14;
+const BETWEEN_END_OFFSET = 18;
 
 const cx = (idx) => getCol(idx) * 100 + 50;
 const cy = (idx) => getRow(idx) * 100 + 50;
 
-function pointsString(line) {
-  return line.map((idx) => `${cx(idx)},${cy(idx)}`).join(' ');
+/**
+ * Returns a point moved `distance` units from `from` toward `to`.
+ */
+function offsetPointAlong(from, to, distance) {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const step = Math.min(distance, len * 0.48);
+  return {
+    x: from.x + (dx / len) * step,
+    y: from.y + (dy / len) * step,
+  };
 }
 
-function buildTrimmedPath(line, trimStart = 0, trimEnd = 0) {
-  if (line.length < 2) return '';
+/**
+ * Builds an SVG path string where intermediate waypoints pass through cell centers
+ * and the start/end segments are trimmed cleanly by `trimStart` / `trimEnd` units.
+ */
+function buildTrimmedPath(line, trimStart = 0, trimEnd = LINE_END_TRIM) {
+  if (!line || line.length < 2) return '';
   const pts = line.map((idx) => ({ x: cx(idx), y: cy(idx) }));
 
-  if (trimStart > 0) {
+  if (pts.length === 2) {
     const dx = pts[1].x - pts[0].x;
     const dy = pts[1].y - pts[0].y;
     const len = Math.hypot(dx, dy) || 1;
-    pts[0] = {
-      x: pts[0].x + (dx / len) * Math.min(trimStart, len * 0.48),
-      y: pts[0].y + (dy / len) * Math.min(trimStart, len * 0.48),
-    };
+    const maxTrim = Math.max(0, len - 8);
+    const totalTrim = trimStart + trimEnd;
+    const scale = totalTrim > maxTrim && totalTrim > 0 ? maxTrim / totalTrim : 1;
+    const s = trimStart * scale;
+    const e = trimEnd * scale;
+    const ux = dx / len;
+    const uy = dy / len;
+    const p0 = { x: pts[0].x + ux * s, y: pts[0].y + uy * s };
+    const p1 = { x: pts[1].x - ux * e, y: pts[1].y - uy * e };
+    return `M ${p0.x.toFixed(1)} ${p0.y.toFixed(1)} L ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
   }
 
+  if (trimStart > 0) {
+    pts[0] = offsetPointAlong(pts[0], pts[1], trimStart);
+  }
   if (trimEnd > 0) {
     const n = pts.length - 1;
-    const dx = pts[n].x - pts[n - 1].x;
-    const dy = pts[n].y - pts[n - 1].y;
-    const len = Math.hypot(dx, dy) || 1;
-    pts[n] = {
-      x: pts[n].x - (dx / len) * Math.min(trimEnd, len * 0.48),
-      y: pts[n].y - (dy / len) * Math.min(trimEnd, len * 0.48),
-    };
+    pts[n] = offsetPointAlong(pts[n], pts[n - 1], trimEnd);
   }
 
   return pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
 }
 
-function buildArrowHead(line) {
-  if (line.length < 2) return '';
+function buildArrowHead(line, tipOffset = LINE_END_TRIM) {
+  if (!line || line.length < 2) return '';
   const n = line.length - 1;
   const x1 = cx(line[n - 1]);
   const y1 = cy(line[n - 1]);
@@ -55,10 +82,11 @@ function buildArrowHead(line) {
   const len = Math.hypot(dx, dy) || 1;
   const ux = dx / len;
   const uy = dy / len;
-  const tipX = x2 - ux * 12;
-  const tipY = y2 - uy * 12;
-  const wingLen = 20;
-  const spread = 0.55;
+  const actualOffset = Math.min(tipOffset, len * 0.45);
+  const tipX = x2 - ux * actualOffset;
+  const tipY = y2 - uy * actualOffset;
+  const wingLen = 19;
+  const spread = 0.56;
 
   const cos = Math.cos(spread);
   const sin = Math.sin(spread);
@@ -144,11 +172,11 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
             />
           ))}
 
-          {/* Thermometers */}
+          {/* Thermometers (tip stops ~24 units short of final cell center) */}
           {v.thermos.map((line, i) => (
             <g key={`thermo-${i}`}>
-              <polyline
-                points={pointsString(line)}
+              <path
+                d={buildTrimmedPath(line, 0, LINE_END_TRIM)}
                 fill="none"
                 stroke="var(--v-thermo)"
                 strokeOpacity="0.34"
@@ -169,11 +197,11 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
             </g>
           ))}
 
-          {/* Palindrome Lines */}
+          {/* Palindrome Lines (trimmed ~24 units short of final cell center) */}
           {v.palindromes.map((line, i) => (
-            <polyline
+            <path
               key={`pal-${i}`}
-              points={pointsString(line)}
+              d={buildTrimmedPath(line, 0, LINE_END_TRIM)}
               fill="none"
               stroke="var(--v-palindrome)"
               strokeOpacity="0.38"
@@ -183,11 +211,11 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
             />
           ))}
 
-          {/* German Whispers */}
+          {/* German Whispers (trimmed ~24 units short of final cell center) */}
           {v.whispers.map((line, i) => (
-            <polyline
+            <path
               key={`whisp-${i}`}
-              points={pointsString(line)}
+              d={buildTrimmedPath(line, 0, LINE_END_TRIM)}
               fill="none"
               stroke="var(--v-whispers)"
               strokeOpacity="0.4"
@@ -197,15 +225,28 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
             />
           ))}
 
-          {/* Between Lines */}
+          {/* Between Lines (offset endpoint circles + trimmed connecting line) */}
           {v.betweens.map((line, i) => {
             if (line.length < 3) return null;
-            const first = line[0];
-            const last = line[line.length - 1];
+            const n = line.length - 1;
+            const pStart = offsetPointAlong(
+              { x: cx(line[0]), y: cy(line[0]) },
+              { x: cx(line[1]), y: cy(line[1]) },
+              BETWEEN_START_OFFSET
+            );
+            const pEnd = offsetPointAlong(
+              { x: cx(line[n]), y: cy(line[n]) },
+              { x: cx(line[n - 1]), y: cy(line[n - 1]) },
+              BETWEEN_END_OFFSET
+            );
             return (
               <g key={`between-${i}`}>
                 <path
-                  d={buildTrimmedPath(line, 33, 33)}
+                  d={buildTrimmedPath(
+                    line,
+                    BETWEEN_START_OFFSET + BETWEEN_CIRCLE_R,
+                    BETWEEN_END_OFFSET + BETWEEN_CIRCLE_R
+                  )}
                   fill="none"
                   stroke="var(--v-between)"
                   strokeOpacity="0.55"
@@ -214,9 +255,9 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
                   strokeLinejoin="round"
                 />
                 <circle
-                  cx={cx(first)}
-                  cy={cy(first)}
-                  r="33"
+                  cx={pStart.x}
+                  cy={pStart.y}
+                  r={BETWEEN_CIRCLE_R}
                   fill="var(--v-between)"
                   fillOpacity="0.14"
                   stroke="var(--v-between)"
@@ -224,9 +265,9 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
                   strokeWidth="4.5"
                 />
                 <circle
-                  cx={cx(last)}
-                  cy={cy(last)}
-                  r="33"
+                  cx={pEnd.x}
+                  cy={pEnd.y}
+                  r={BETWEEN_CIRCLE_R}
                   fill="var(--v-between)"
                   fillOpacity="0.14"
                   stroke="var(--v-between)"
@@ -237,7 +278,7 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
             );
           })}
 
-          {/* Zipper Lines */}
+          {/* Zipper Lines (trimmed ~24 units short of final cell center) */}
           {v.zippers.map((line, i) => {
             if (line.length < 3) return null;
             const midIdx = line[Math.floor(line.length / 2)];
@@ -245,8 +286,8 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
             const my = cy(midIdx);
             return (
               <g key={`zipper-${i}`}>
-                <polyline
-                  points={pointsString(line)}
+                <path
+                  d={buildTrimmedPath(line, 0, LINE_END_TRIM)}
                   fill="none"
                   stroke="var(--v-zipper)"
                   strokeOpacity="0.42"
@@ -266,7 +307,7 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
             );
           })}
 
-          {/* Arrow Sudoku */}
+          {/* Arrow Sudoku (shaft & arrowhead stop ~24 units short of final cell center) */}
           {v.arrows.map((line, i) => {
             if (line.length < 2) return null;
             return (
@@ -282,7 +323,7 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
                   strokeWidth="4.5"
                 />
                 <path
-                  d={buildTrimmedPath(line, 33, 12)}
+                  d={buildTrimmedPath(line, 33, LINE_END_TRIM)}
                   fill="none"
                   stroke="var(--v-arrow)"
                   strokeOpacity="0.68"
@@ -291,7 +332,7 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
                   strokeLinejoin="round"
                 />
                 <path
-                  d={buildArrowHead(line)}
+                  d={buildArrowHead(line, LINE_END_TRIM)}
                   fill="none"
                   stroke="var(--v-arrow)"
                   strokeOpacity="0.82"
@@ -307,8 +348,8 @@ export function VariantOverlay({ variants, layer = 'under', draftLine = null, dr
           {draftLine && draftLine.length > 0 && (
             <g>
               {draftLine.length > 1 && (
-                <polyline
-                  points={pointsString(draftLine)}
+                <path
+                  d={buildTrimmedPath(draftLine, 0, LINE_END_TRIM)}
                   fill="none"
                   stroke="var(--accent-coral)"
                   strokeOpacity="0.65"

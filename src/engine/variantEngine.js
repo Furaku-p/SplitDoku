@@ -14,6 +14,7 @@ import {
   isValidCompleteSolution,
   computeSandwichSum,
 } from './sudokuEngine.js';
+import { runTieredLisudokuSolver } from './lisudokuAdapter.js';
 
 const EVEN_MASK = (1 << 2) | (1 << 4) | (1 << 6) | (1 << 8);
 const ODD_MASK = (1 << 1) | (1 << 3) | (1 << 5) | (1 << 7) | (1 << 9);
@@ -243,10 +244,26 @@ export function validateVariantsAgainstSolution(solution, rawVariants) {
 }
 
 /**
- * Solves a 9x9 Sudoku puzzle enforcing all attached variant constraints.
- * Returns `{ count, solution, aborted }`.
+ * Tiered Sudoku Solver & Uniqueness Validator:
+ *   1. Validates initial grid & constraints via lisudoku `checker`.
+ *   2. Routes supported variants (Classic, Thermo, Palindrome, Killer, Arrow, Kropki, Even/Odd)
+ *      through lisudoku `LogicalSolver` first, falling back to lisudoku `BruteSolver` if stalled.
+ *   3. Routes unsupported variants (Zipper, Between, Whispers, XV, Sandwich)
+ *      to the variant-aware backtracking solver below.
  */
 export function solveWithVariants(board, rawVariants, limit = 2, maxNodes = 120000) {
+  const v = normalizeVariants(rawVariants);
+  return runTieredLisudokuSolver(board, v, solveWithBacktrackingFallback, {
+    limit,
+    maxNodes,
+  });
+}
+
+/**
+ * Variant-aware MRV backtracking fallback solver (handles all 11 variants including
+ * Zipper, Between, Whispers, XV, and Sandwich).
+ */
+export function solveWithBacktrackingFallback(board, rawVariants, limit = 2, maxNodes = 120000) {
   const v = normalizeVariants(rawVariants);
   const grid = board.slice();
   const rowMask = new Int32Array(9);
