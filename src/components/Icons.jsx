@@ -296,6 +296,39 @@ export const IconTrophy = (p) => (
 export const IconInfinity = (p) => (
   <SvgIcon {...p}><path d="M18.2 8.5c2 0 3.3 1.5 3.3 3.5s-1.3 3.5-3.3 3.5c-2.5 0-4.2-3.5-6.2-3.5s-3.7 3.5-6.2 3.5C3.8 15.5 2.5 14 2.5 12s1.3-3.5 3.3-3.5c2.5 0 4.2 3.5 6.2 3.5s3.7-3.5 6.2-3.5z" /></SvgIcon>
 );
+export const IconUsers = (p) => (
+  <SvgIcon {...p}>
+    <circle cx="9" cy="8.5" r="3" />
+    <path d="M3.5 19a5.5 5.5 0 0 1 11 0" />
+    <circle cx="16.5" cy="9.5" r="2.3" />
+    <path d="M16.5 14a4.2 4.2 0 0 1 4 4.5" />
+  </SvgIcon>
+);
+export const IconBot = (p) => (
+  <SvgIcon {...p}>
+    <rect x="4" y="8" width="16" height="11" rx="3" />
+    <path d="M12 4v4" />
+    <circle cx="12" cy="3.5" r="1" fill="currentColor" stroke="none" />
+    <circle cx="9" cy="13.5" r="1.2" fill="currentColor" stroke="none" />
+    <circle cx="15" cy="13.5" r="1.2" fill="currentColor" stroke="none" />
+  </SvgIcon>
+);
+export const IconFlag = (p) => (
+  <SvgIcon {...p}>
+    <path d="M5 4v17" />
+    <path d="M5 5h12l-2.5 4.5L17 14H5" />
+  </SvgIcon>
+);
+export const IconDice = (p) => (
+  <SvgIcon {...p}>
+    <rect x="3.5" y="3.5" width="17" height="17" rx="3.5" />
+    <circle cx="8.5" cy="8.5" r="1.2" fill="currentColor" stroke="none" />
+    <circle cx="15.5" cy="8.5" r="1.2" fill="currentColor" stroke="none" />
+    <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none" />
+    <circle cx="8.5" cy="15.5" r="1.2" fill="currentColor" stroke="none" />
+    <circle cx="15.5" cy="15.5" r="1.2" fill="currentColor" stroke="none" />
+  </SvgIcon>
+);
 
 export function ThemeToggleButton({ theme, onToggle, className = '' }) {
   const isDark = theme === 'dark';

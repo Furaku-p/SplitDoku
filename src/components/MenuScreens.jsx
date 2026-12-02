@@ -281,6 +281,7 @@ export function ModeSelectScreen({
   totalBoards,
   onSelectSolo,
   onSelectEndless,
+  onSelectVersus,
   onBack,
 }) {
   return (
@@ -396,17 +397,21 @@ export function ModeSelectScreen({
             </div>
           </div>
 
-          {/* 4. VS DUEL — Playful Locked Card */}
-          <div className="game-card flex flex-col items-center justify-between rounded-3xl p-6 text-center opacity-80">
+          {/* 4. VS DUEL — Unlocked 1v1 Versus Card */}
+          <button
+            type="button"
+            onClick={onSelectVersus}
+            className="game-card-interactive group flex flex-col items-center justify-between rounded-3xl p-6 text-center"
+          >
             <div className="flex w-full items-center justify-between">
-              <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-secondary)]">
-                Locked
+              <span className="rounded-full bg-[var(--accent-amber)]/20 px-2.5 py-1 text-[11px] font-bold text-[var(--accent-amber)]">
+                1v1 · Online / Bot
               </span>
-              <IconLock className="h-4 w-4 text-[var(--ink-muted)]" />
+              <IconTrophy className="h-4 w-4 text-[var(--accent-amber)]" />
             </div>
 
-            <div className="my-5 flex h-20 w-20 items-center justify-center rounded-3xl bg-[var(--bg-subtle)] text-[var(--accent-amber)]">
-              <IconTrophy className="h-9 w-9 opacity-75" />
+            <div className="my-5 flex h-20 w-20 items-center justify-center rounded-3xl bg-[var(--accent-amber)]/15 text-[var(--accent-amber)] transition-transform group-hover:scale-105">
+              <IconTrophy className="h-9 w-9" />
             </div>
 
             <div>
@@ -414,14 +419,14 @@ export function ModeSelectScreen({
                 VS DUEL
               </h2>
               <p className="mt-1 text-xs font-medium text-[var(--ink-secondary)]">
-                Race head-to-head on identical grids
+                Create &amp; Play custom swaps or 1–5 board Race duels
               </p>
             </div>
 
-            <div className="mt-5 w-full rounded-2xl border border-dashed border-[var(--border-card-lip)] bg-[var(--bg-subtle)] px-3 py-2.5 text-xs font-bold text-[var(--ink-secondary)]">
-              1v1 Mode — Coming Soon
+            <div className="btn-primary-3d mt-5 w-full rounded-2xl py-3 text-sm font-extrabold">
+              Enter VS Duel
             </div>
-          </div>
+          </button>
         </div>
       </main>
     </div>

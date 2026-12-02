@@ -12,7 +12,30 @@ const KEYS = {
   SAVES: 'sudoverse_saves_v2',
   LAST_SESSION: 'sudoverse_last_session_v2',
   DEV_MODE: 'sudoverse_dev_mode_v2',
+  VS_PLAYER_NAME: 'sudoverse_vs_player_name_v1',
 };
+
+export function loadVsPlayerName() {
+  try {
+    const val = window.localStorage.getItem(KEYS.VS_PLAYER_NAME);
+    return val && val.trim() ? val.trim().slice(0, 24) : '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveVsPlayerName(name) {
+  try {
+    const clean = String(name || '').trim().slice(0, 24);
+    if (clean) {
+      window.localStorage.setItem(KEYS.VS_PLAYER_NAME, clean);
+    } else {
+      window.localStorage.removeItem(KEYS.VS_PLAYER_NAME);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export function isDevUrlHash(hashValue) {
   const h = typeof hashValue === 'string' ? hashValue : (typeof window !== 'undefined' ? window.location.hash : '');

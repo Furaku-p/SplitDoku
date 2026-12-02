@@ -23,6 +23,9 @@ const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
  */
 export function ControlPanel({
   isEndless = false,
+  maxHearts = MAX_HEARTS,
+  statusPillText = null,
+  hideReset = false,
   elapsedSeconds,
   strikes,
   streak,
@@ -39,14 +42,14 @@ export function ControlPanel({
   onRequestReset,
   onNextRandomBoard,
 }) {
-  const livesLeft = Math.max(0, MAX_HEARTS - strikes);
+  const livesLeft = Math.max(0, maxHearts - strikes);
 
   return (
     <aside
       aria-label="Game Controller Pad"
       className="mx-auto flex w-full max-w-[560px] flex-col gap-3 md:mx-0 md:w-[260px] md:max-w-none lg:w-[290px]"
     >
-      {/* Top HUD Pills: Timer, Try #N, 5 Hearts (or Free Play), and Combo Badge */}
+      {/* Top HUD Pills: Timer, Try #N (or custom badge), and Combo Badge */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         {/* Timer Pill */}
         <div className="game-card inline-flex items-center gap-1.5 rounded-2xl px-3 py-2">
@@ -56,8 +59,14 @@ export function ControlPanel({
           </span>
         </div>
 
-        {/* Try #N Pill (Solo) or Free Play Pill (Endless) */}
-        {isEndless ? (
+        {/* Status Pill: Custom Versus label, Free Play, or Try #N */}
+        {statusPillText ? (
+          <div className="game-card inline-flex items-center gap-1.5 rounded-2xl px-3 py-2">
+            <span className="font-tabular text-xs font-extrabold text-[var(--accent-coral)]">
+              {statusPillText}
+            </span>
+          </div>
+        ) : isEndless ? (
           <div className="game-card inline-flex items-center gap-1.5 rounded-2xl px-3 py-2">
             <IconInfinity className="h-4 w-4 text-[var(--accent-teal)]" />
             <span className="text-xs font-extrabold text-[var(--accent-teal)]">Free Play</span>
@@ -79,20 +88,23 @@ export function ControlPanel({
         )}
       </div>
 
-      {/* 5 Hearts Row (Solo Mode only) */}
+      {/* Hearts Row (Solo & Versus Modes) */}
       {!isEndless && (
-        <div className="game-card flex items-center justify-between rounded-2xl px-3.5 py-2.5">
+        <div className="game-card flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5">
           <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-secondary)]">
             Hearts
           </span>
-          <div className="flex items-center gap-1.5" aria-label={`${livesLeft} of ${MAX_HEARTS} hearts remaining`}>
-            {Array.from({ length: MAX_HEARTS }, (_, i) => {
+          <div
+            className={`flex items-center ${maxHearts > 5 ? 'gap-0.5' : 'gap-1.5'}`}
+            aria-label={`${livesLeft} of ${maxHearts} hearts remaining`}
+          >
+            {Array.from({ length: maxHearts }, (_, i) => {
               const alive = i < livesLeft;
               return (
                 <IconHeart
                   key={i}
                   filled={alive}
-                  className={`h-[18px] w-[18px] transition-all ${
+                  className={`${maxHearts > 5 ? 'h-3.5 w-3.5' : 'h-[18px] w-[18px]'} transition-all ${
                     alive ? 'text-[var(--accent-rose)]' : 'text-[var(--border-card-lip)]'
                   }`}
                 />
@@ -141,8 +153,8 @@ export function ControlPanel({
         })}
       </div>
 
-      {/* Action Buttons: Notes (N), Undo (Z), Erase, Reset */}
-      <div className="grid grid-cols-4 gap-2 md:grid-cols-2 lg:gap-2.5">
+      {/* Action Buttons: Notes (N), Undo (Z), Erase, (optional Reset) */}
+      <div className={`grid gap-2 lg:gap-2.5 ${hideReset ? 'grid-cols-3' : 'grid-cols-4 md:grid-cols-2'}`}>
         <button
           type="button"
           onClick={onToggleNotes}
@@ -185,14 +197,16 @@ export function ControlPanel({
           <span>Erase</span>
         </button>
 
-        <button
-          type="button"
-          onClick={onRequestReset}
-          className="btn-soft-3d flex items-center justify-center gap-1.5 rounded-2xl px-2.5 py-3 text-xs font-extrabold text-[var(--ink-secondary)] hover:text-[var(--accent-rose)]"
-        >
-          <IconRestart className="h-4 w-4 shrink-0" />
-          <span>Reset</span>
-        </button>
+        {!hideReset && (
+          <button
+            type="button"
+            onClick={onRequestReset}
+            className="btn-soft-3d flex items-center justify-center gap-1.5 rounded-2xl px-2.5 py-3 text-xs font-extrabold text-[var(--ink-secondary)] hover:text-[var(--accent-rose)]"
+          >
+            <IconRestart className="h-4 w-4 shrink-0" />
+            <span>Reset</span>
+          </button>
+        )}
       </div>
 
       {/* Endless Mode Quick Action: Next Random Board */}

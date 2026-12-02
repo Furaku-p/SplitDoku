@@ -464,3 +464,69 @@ export function generateEndlessBoard(folderId = 'classic') {
     variants: v,
   };
 }
+
+const SINGLE_VARIANT_POOL = [
+  'thermo',
+  'palindrome',
+  'between',
+  'whispers',
+  'killer',
+  'arrow',
+  'zipper',
+  'kropki',
+  'xv',
+  'sandwich',
+  'evenodd',
+];
+
+/**
+ * Generates N (1–5) verified, uniquely solvable boards for Versus Race mode.
+ * variantPool:
+ *   - 'classic': All N boards are Classic 9×9
+ *   - 'single': Picks 1 random non-classic variant and generates N boards of that variant
+ *   - 'hybrid': Generates N Hybrid Mix boards (combining multiple variants)
+ */
+export function generateRaceBoards(boardCount = 3, variantPool = 'classic') {
+  const count = Math.max(1, Math.min(5, Math.round(Number(boardCount) || 3)));
+  let folderId = 'classic';
+  if (variantPool === 'single') {
+    folderId = SINGLE_VARIANT_POOL[Math.floor(Math.random() * SINGLE_VARIANT_POOL.length)];
+  } else if (variantPool === 'hybrid') {
+    folderId = 'hybrid';
+  }
+
+  const folderName = VARIANT_MAP[folderId]?.shortName || 'Classic';
+  const boards = [];
+  for (let i = 0; i < count; i++) {
+    const b = generateEndlessBoard(folderId);
+    boards.push({
+      ...b,
+      id: `race-${folderId}-${i + 1}-${Date.now().toString(36)}`,
+      title: `Race Board ${i + 1}/${count} · ${folderName}`,
+      difficulty: 'Race',
+      estTime: 'Versus',
+    });
+  }
+  return boards;
+}
+
+/**
+ * Generates a fresh verified board with a random non-classic or classic variant,
+ * used by Local Bot Sparring (Create & Play) or as an instant builder template.
+ */
+export function generateRandomVersusCustomBoard(preferredVariant = null) {
+  const pool = ['classic', ...SINGLE_VARIANT_POOL];
+  const pick =
+    preferredVariant && VARIANT_MAP[preferredVariant]
+      ? preferredVariant
+      : pool[Math.floor(Math.random() * pool.length)];
+  const b = generateEndlessBoard(pick);
+  const label = VARIANT_MAP[pick]?.shortName || 'Classic';
+  return {
+    ...b,
+    id: `custom-${pick}-${Date.now().toString(36)}`,
+    title: `${label} Challenge`,
+    difficulty: 'Custom',
+    estTime: 'Versus',
+  };
+}

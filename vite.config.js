@@ -37,6 +37,16 @@ function standaloneIndexHtmlPlugin() {
       } else if (fs.existsSync(distIndexHtml)) {
         fs.copyFileSync(distIndexHtml, rootIndexHtml);
       }
+
+      // Copy public/api.php cleanly to dist/api.php and root ./api.php
+      const publicApiPhp = path.resolve(__dirname, 'public', 'api.php');
+      const distApiPhp = path.join(distDir, 'api.php');
+      const rootApiPhp = path.resolve(__dirname, 'api.php');
+      if (fs.existsSync(publicApiPhp)) {
+        const phpSource = fs.readFileSync(publicApiPhp, 'utf8');
+        fs.writeFileSync(distApiPhp, phpSource, 'utf8');
+        fs.writeFileSync(rootApiPhp, phpSource, 'utf8');
+      }
     },
   };
 }

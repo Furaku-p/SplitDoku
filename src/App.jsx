@@ -29,8 +29,16 @@ import {
 } from './components/MenuScreens.jsx';
 import { GameplayScreen } from './components/GameplayScreen.jsx';
 import { BoardStudioScreen } from './components/BoardStudioScreen.jsx';
+import { VersusHubScreen, VersusLobbyScreen } from './components/VersusScreens.jsx';
+import { VersusBuilderScreen } from './components/VersusBuilderScreen.jsx';
+import { VersusGameplayScreen } from './components/VersusGameplayScreen.jsx';
 import { OptionsModal } from './components/OptionsModal.jsx';
 import { RulesModal } from './components/RulesModal.jsx';
+import {
+  checkOnlineApiAvailability,
+  createOnlineVsClient,
+  createLocalBotVsClient,
+} from './engine/vsApiClient.js';
 
 export default function App() {
   const [screen, setScreen] = useState('menu'); // 'menu' | 'quit' | 'modeSelect' | 'soloHub' | 'folder' | 'play' | 'studio'
@@ -47,9 +55,73 @@ export default function App() {
   const [endlessBoard, setEndlessBoard] = useState(null);
   const [studioReturnScreen, setStudioReturnScreen] = useState('soloHub');
 
+  // Versus Mode state (4-step sequential flow: 1=Callsign, 2=Mode, 3=Arena, 4=Room Lobby)
+  const [vsStep, setVsStep] = useState(1);
+  const [vsSelectedMode, setVsSelectedMode] = useState('create_play');
+  const [vsOnline, setVsOnline] = useState(false);
+  const [vsCheckingOnline, setVsCheckingOnline] = useState(false);
+  const [vsClient, setVsClient] = useState(null);
+  const [vsSession, setVsSession] = useState(null);
+
   const [showOptions, setShowOptions] = useState(false);
   const [rulesModalVariantIds, setRulesModalVariantIds] = useState(null);
   const keyBufferRef = useRef({ text: '', timer: null });
+
+  const refreshVsOnlineStatus = useCallback(async () => {
+    setVsCheckingOnline(true);
+    const available = await checkOnlineApiAvailability();
+    setVsOnline(available);
+    setVsCheckingOnline(false);
+  }, []);
+
+  const handleOpenVersusHub = useCallback(() => {
+    soundEngine.playClick();
+    setVsClient(null);
+    setVsSession(null);
+    setVsStep(1);
+    setScreen('versusHub');
+    refreshVsOnlineStatus();
+  }, [refreshVsOnlineStatus]);
+
+  const handleVsSessionUpdate = useCallback((nextData) => {
+    setVsSession((prev) => ({
+      ...(prev || {}),
+      ...nextData,
+      playerToken: nextData?.playerToken || prev?.playerToken || '',
+    }));
+  }, []);
+
+  const handleCreateOnlineRoom = useCallback(async ({ mode, playerName, config }) => {
+    const client = createOnlineVsClient();
+    const res = await client.createRoom({ mode, playerName, config });
+    setVsClient(client);
+    setVsSession(res);
+    setScreen('versusRoom');
+  }, []);
+
+  const handleJoinOnlineRoom = useCallback(async ({ roomCode, playerName }) => {
+    const client = createOnlineVsClient();
+    const res = await client.joinRoom({ roomCode, playerName });
+    setVsClient(client);
+    setVsSession(res);
+    setScreen('versusRoom');
+  }, []);
+
+  const handleStartLocalBotRoom = useCallback(async ({ mode, playerName, config }) => {
+    const client = createLocalBotVsClient({ botName: 'Bot Nova' });
+    const res = await client.createRoom({ mode, playerName, config });
+    setVsClient(client);
+    setVsSession(res);
+    setScreen('versusRoom');
+  }, []);
+
+  const handleLeaveVersusRoom = useCallback(() => {
+    soundEngine.playClick();
+    setVsClient(null);
+    setVsSession(null);
+    setVsStep(3);
+    setScreen('versusHub');
+  }, []);
 
   const showDevNotice = useCallback((msg) => {
     setDevToast(msg);
@@ -312,11 +384,90 @@ export default function App() {
             soundEngine.playClick();
             setScreen('endlessHub');
           }}
+          onSelectVersus={handleOpenVersusHub}
           onBack={() => {
             soundEngine.playClick();
             setScreen('menu');
           }}
         />
+      )}
+
+      {screen === 'versusHub' && (
+        <VersusHubScreen
+          theme={activeTheme}
+          onToggleTheme={handleToggleTheme}
+          step={vsStep}
+          onStepChange={setVsStep}
+          selectedMode={vsSelectedMode}
+          onSelectMode={setVsSelectedMode}
+          isOnline={vsOnline}
+          checkingOnline={vsCheckingOnline}
+          onRecheckOnline={refreshVsOnlineStatus}
+          onBackToModes={() => {
+            soundEngine.playClick();
+            setScreen('modeSelect');
+          }}
+          onOpenOptions={() => {
+            soundEngine.playClick();
+            setShowOptions(true);
+          }}
+          onCreateOnlineRoom={handleCreateOnlineRoom}
+          onJoinOnlineRoom={handleJoinOnlineRoom}
+          onStartLocalBotRoom={handleStartLocalBotRoom}
+        />
+      )}
+
+      {screen === 'versusRoom' && vsClient && vsSession && (
+        <>
+          {vsSession.room.status === 'waiting' && (
+            <VersusLobbyScreen
+              theme={activeTheme}
+              onToggleTheme={handleToggleTheme}
+              client={vsClient}
+              session={vsSession}
+              onSessionUpdate={handleVsSessionUpdate}
+              onLeaveRoom={handleLeaveVersusRoom}
+            />
+          )}
+
+          {vsSession.room.status === 'building' && (
+            <VersusBuilderScreen
+              key={`${vsSession.room.roomCode}-build`}
+              theme={activeTheme}
+              onToggleTheme={handleToggleTheme}
+              client={vsClient}
+              session={vsSession}
+              options={options}
+              onSessionUpdate={handleVsSessionUpdate}
+              onLeaveMatch={handleLeaveVersusRoom}
+              onOpenRules={(ids) => {
+                soundEngine.playClick();
+                setRulesModalVariantIds(ids);
+              }}
+            />
+          )}
+
+          {(vsSession.room.status === 'playing' || vsSession.room.status === 'finished') && (
+            <VersusGameplayScreen
+              key={`${vsSession.room.roomCode}-play`}
+              theme={activeTheme}
+              onToggleTheme={handleToggleTheme}
+              client={vsClient}
+              session={vsSession}
+              options={options}
+              onSessionUpdate={handleVsSessionUpdate}
+              onLeaveMatch={handleLeaveVersusRoom}
+              onOpenRules={(ids) => {
+                soundEngine.playClick();
+                setRulesModalVariantIds(ids);
+              }}
+              onOpenOptions={() => {
+                soundEngine.playClick();
+                setShowOptions(true);
+              }}
+            />
+          )}
+        </>
       )}
 
       {screen === 'endlessHub' && (
