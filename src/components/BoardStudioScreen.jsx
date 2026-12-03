@@ -1,9 +1,12 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { VARIANT_FOLDERS, VARIANT_MAP } from '../data/variantCatalog.js';
 import {
   areOrthogonallyAdjacent,
   formatCoord,
   generateSolvedGrid,
+  getRow,
+  getCol,
+  toIndex,
   getRowIndices,
   getColIndices,
   computeSandwichSum,
@@ -42,22 +45,44 @@ import {
 const DIFFICULTIES = ['Easy', 'Medium', 'Hard', 'Expert'];
 
 const STUDIO_TOOLS = [
-  { id: 'givens', label: 'Givens', group: 'grid' },
-  { id: 'solution', label: 'Solution', group: 'grid' },
-  { id: 'thermo', label: 'Thermo', group: 'line', hint: 'Click cells from bulb → tip, then click Add Line.' },
-  { id: 'palindrome', label: 'Palindrome', group: 'line', hint: 'Click cells along the symmetric line, then Add Line.' },
-  { id: 'between', label: 'Between', group: 'line', hint: 'Click start circle → interior → end circle (min 3 cells).' },
-  { id: 'whispers', label: 'Whispers', group: 'line', hint: 'Click cells for German Whispers line (diff ≥ 5).' },
+  { id: 'givens', label: 'Givens', group: 'grid', hint: 'Select cells and type 1–9 to set starting clues.' },
+  { id: 'solution', label: 'Solution', group: 'grid', hint: 'Select cells and type 1–9 to edit the reference solution.' },
+  { id: 'thermo', label: 'Thermo', group: 'line', hint: 'Pick cells from bulb → tip, then Add Line.' },
+  { id: 'palindrome', label: 'Palindrome', group: 'line', hint: 'Pick cells along the symmetric line, then Add Line.' },
+  { id: 'between', label: 'Between', group: 'line', hint: 'Pick start circle → interior → end circle (min 3 cells).' },
+  { id: 'whispers', label: 'Whispers', group: 'line', hint: 'Pick cells for German Whispers line (diff ≥ 5).' },
   { id: 'arrow', label: 'Arrow', group: 'line', hint: '1st cell = bulb circle, remaining cells = arrow shaft.' },
-  { id: 'zipper', label: 'Zipper', group: 'line', hint: 'Click an ODD number of cells (3, 5, 7); middle is center sum.' },
-  { id: 'killer', label: 'Killer Cage', group: 'cage', hint: 'Click cells to select cage, set sum, then click Add Cage.' },
-  { id: 'kropki_white', label: 'Kropki ○', group: 'pair', hint: 'Click two orthogonally adjacent cells to toggle a White dot.' },
-  { id: 'kropki_black', label: 'Kropki ●', group: 'pair', hint: 'Click two orthogonally adjacent cells to toggle a Black dot.' },
-  { id: 'xv_X', label: 'XV: X', group: 'pair', hint: 'Click two orthogonally adjacent cells to toggle an X (sum 10).' },
-  { id: 'xv_V', label: 'XV: V', group: 'pair', hint: 'Click two orthogonally adjacent cells to toggle a V (sum 5).' },
-  { id: 'evenodd', label: 'Even / Odd', group: 'cell', hint: 'Click cells to cycle: None → Even (Square) → Odd (Circle).' },
-  { id: 'sandwich', label: 'Sandwich', group: 'outer', hint: 'Click outer Row/Column buttons around the grid to edit Sandwich clues.' },
+  { id: 'zipper', label: 'Zipper', group: 'line', hint: 'Pick an ODD number of cells (3, 5, 7); middle is center sum.' },
+  { id: 'killer', label: 'Killer Cage', group: 'cage', hint: 'Toggle cells to build a cage, set sum, then Add Cage.' },
+  { id: 'kropki_white', label: 'Kropki ○', group: 'pair', hint: 'Select two orthogonally adjacent cells to toggle a White dot.' },
+  { id: 'kropki_black', label: 'Kropki ●', group: 'pair', hint: 'Select two orthogonally adjacent cells to toggle a Black dot.' },
+  { id: 'xv_X', label: 'XV: X', group: 'pair', hint: 'Select two orthogonally adjacent cells to toggle an X (sum 10).' },
+  { id: 'xv_V', label: 'XV: V', group: 'pair', hint: 'Select two orthogonally adjacent cells to toggle a V (sum 5).' },
+  { id: 'evenodd', label: 'Even / Odd', group: 'cell', hint: 'Toggle cells to cycle: None → Even (Square) → Odd (Circle).' },
+  { id: 'sandwich', label: 'Sandwich', group: 'outer', hint: 'Click outer Row/Col buttons, or press R / C on the active cell.' },
 ];
+
+function getToolShortcutSummary(tool, group) {
+  if (group === 'grid') {
+    return 'Arrows: Move · 1–9: Fill · 0/Del/Backspace: Clear';
+  }
+  if (group === 'line') {
+    return 'Arrows: Move · Space: Pick/Step Back · Backspace: Undo Step · Enter / Ctrl+Enter: Add Line · Esc: Clear';
+  }
+  if (tool === 'killer') {
+    return 'Arrows: Move · Space: Toggle Cell · Backspace: Remove Last · Enter / Ctrl+Enter: Add Cage · Esc: Clear';
+  }
+  if (group === 'pair') {
+    return 'Arrows: Move · Space/Enter: Set Anchor / Toggle Neighbor · Esc/Del: Clear Anchor';
+  }
+  if (tool === 'evenodd') {
+    return 'Arrows: Move · Space/Enter: Cycle Parity · 0/Del/Backspace: Clear Cell';
+  }
+  if (tool === 'sandwich') {
+    return 'Arrows: Move · R: Edit Row Clue · C: Edit Col Clue';
+  }
+  return 'Arrows: Move';
+}
 
 function compactVariantsForSave(raw) {
   const v = normalizeVariants(raw);
@@ -127,6 +152,15 @@ export function BoardStudioScreen({
   const [saveToast, setSaveToast] = useState('');
   const [showExportModal, setShowExportModal] = useState(false);
   const [copiedExport, setCopiedExport] = useState(false);
+  const boardContainerRef = useRef(null);
+  const activeToolMeta = useMemo(() => STUDIO_TOOLS.find((t) => t.id === tool), [tool]);
+
+  const focusGridCell = useCallback((idx) => {
+    window.requestAnimationFrame(() => {
+      const btn = boardContainerRef.current?.querySelector(`[data-cell-index="${idx}"]`);
+      btn?.focus({ preventScroll: true });
+    });
+  }, []);
 
   // Sync draft state whenever activeBoard switches
   useEffect(() => {
@@ -184,50 +218,6 @@ export function BoardStudioScreen({
     },
     [activeBoard, title, difficulty, estTime, tags, givens, solution, variants, levels, folderId, onUpdateLevels]
   );
-
-  // Keyboard number entry when editing Givens or Solution
-  useEffect(() => {
-    const onKeyDown = (e) => {
-      if (tool !== 'givens' && tool !== 'solution') return;
-      const tagName = e.target?.tagName;
-      if (tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT') return;
-
-      if (e.key >= '1' && e.key <= '9') {
-        e.preventDefault();
-        const d = Number(e.key);
-        if (tool === 'givens') {
-          setGivens((prev) => {
-            const next = prev.slice();
-            next[selectedCell] = d;
-            return next;
-          });
-        } else {
-          setSolution((prev) => {
-            const next = prev.slice();
-            next[selectedCell] = d;
-            return next;
-          });
-        }
-      } else if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') {
-        e.preventDefault();
-        if (tool === 'givens') {
-          setGivens((prev) => {
-            const next = prev.slice();
-            next[selectedCell] = 0;
-            return next;
-          });
-        } else {
-          setSolution((prev) => {
-            const next = prev.slice();
-            next[selectedCell] = 0;
-            return next;
-          });
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [tool, selectedCell]);
 
   // Handle cell click according to active studio tool
   const handleCellClick = useCallback(
@@ -329,7 +319,7 @@ export function BoardStudioScreen({
     [tool, pairAnchor, solution]
   );
 
-  const handleAddDraftLine = () => {
+  const handleAddDraftLine = useCallback(() => {
     const minLen = tool === 'between' || tool === 'zipper' ? 3 : 2;
     if (draftLine.length < minLen) {
       setValidationResult({ ok: false, message: `Need at least ${minLen} cells for ${tool}.` });
@@ -355,9 +345,9 @@ export function BoardStudioScreen({
     }));
     setDraftLine([]);
     setValidationResult(null);
-  };
+  }, [tool, draftLine]);
 
-  const handleAddDraftCage = () => {
+  const handleAddDraftCage = useCallback(() => {
     if (draftCage.length === 0) return;
     const sum = Number(cageSumInput);
     if (!Number.isInteger(sum) || sum < 1 || sum > 45) {
@@ -370,7 +360,7 @@ export function BoardStudioScreen({
     }));
     setDraftCage([]);
     setValidationResult(null);
-  };
+  }, [draftCage, cageSumInput]);
 
   const handleAutoSolveAndValidate = () => {
     const solved = solveWithVariants(givens, variants, 2, 140000);
@@ -523,21 +513,24 @@ export function BoardStudioScreen({
     }
   };
 
-  const handleOpenSandwichEdit = (axis, idx) => {
-    const existing = variants.sandwich[axis][idx];
-    let suggested = existing !== undefined ? String(existing) : '';
-    if (suggested === '') {
-      const line =
-        axis === 'rows'
-          ? getRowIndices(idx).map((i) => solution[i])
-          : getColIndices(idx).map((i) => solution[i]);
-      const calc = computeSandwichSum(line);
-      if (calc !== null) suggested = String(calc);
-    }
-    setSandwichPrompt({ axis, index: idx, value: suggested });
-  };
+  const handleOpenSandwichEdit = useCallback(
+    (axis, idx) => {
+      const existing = variants.sandwich[axis][idx];
+      let suggested = existing !== undefined ? String(existing) : '';
+      if (suggested === '') {
+        const line =
+          axis === 'rows'
+            ? getRowIndices(idx).map((i) => solution[i])
+            : getColIndices(idx).map((i) => solution[i]);
+        const calc = computeSandwichSum(line);
+        if (calc !== null) suggested = String(calc);
+      }
+      setSandwichPrompt({ axis, index: idx, value: suggested });
+    },
+    [variants.sandwich, solution]
+  );
 
-  const handleSaveSandwichClue = () => {
+  const handleSaveSandwichClue = useCallback(() => {
     if (!sandwichPrompt) return;
     const { axis, index, value } = sandwichPrompt;
     setVariants((prev) => {
@@ -556,7 +549,202 @@ export function BoardStudioScreen({
       };
     });
     setSandwichPrompt(null);
-  };
+    focusGridCell(selectedCell);
+  }, [sandwichPrompt, focusGridCell, selectedCell]);
+
+  // Full keyboard navigation & tool shortcuts for Board Studio
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        if (showExportModal) {
+          e.preventDefault();
+          setShowExportModal(false);
+          return;
+        }
+        if (sandwichPrompt) {
+          e.preventDefault();
+          setSandwichPrompt(null);
+          focusGridCell(selectedCell);
+          return;
+        }
+        const tagName = e.target?.tagName;
+        if (tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT') return;
+        if (draftLine.length > 0 || draftCage.length > 0 || pairAnchor !== null) {
+          e.preventDefault();
+          setDraftLine([]);
+          setDraftCage([]);
+          setPairAnchor(null);
+        }
+        return;
+      }
+
+      if (showExportModal) return;
+
+      const tagName = e.target?.tagName;
+      if (tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT' || e.target?.isContentEditable) {
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        if (activeToolMeta?.group === 'line') {
+          e.preventDefault();
+          handleAddDraftLine();
+        } else if (tool === 'killer') {
+          e.preventDefault();
+          handleAddDraftCage();
+        }
+        return;
+      }
+
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      // Wrap-around 9x9 grid navigation across all studio tools
+      if (
+        e.key === 'ArrowUp' ||
+        e.key === 'ArrowDown' ||
+        e.key === 'ArrowLeft' ||
+        e.key === 'ArrowRight'
+      ) {
+        e.preventDefault();
+        const dRow = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+        const dCol = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+        setSelectedCell((prev) => {
+          const next = toIndex((getRow(prev) + dRow + 9) % 9, (getCol(prev) + dCol + 9) % 9);
+          focusGridCell(next);
+          return next;
+        });
+        return;
+      }
+
+      // Digit entry for Givens / Solution (cursor stays on selected cell)
+      if (e.key >= '1' && e.key <= '9') {
+        if (tool !== 'givens' && tool !== 'solution') return;
+        e.preventDefault();
+        const d = Number(e.key);
+        if (tool === 'givens') {
+          setGivens((prev) => {
+            const next = prev.slice();
+            next[selectedCell] = d;
+            return next;
+          });
+        } else {
+          setSolution((prev) => {
+            const next = prev.slice();
+            next[selectedCell] = d;
+            return next;
+          });
+        }
+        return;
+      }
+
+      if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') {
+        if (tool === 'givens') {
+          e.preventDefault();
+          setGivens((prev) => {
+            const next = prev.slice();
+            next[selectedCell] = 0;
+            return next;
+          });
+        } else if (tool === 'solution') {
+          e.preventDefault();
+          setSolution((prev) => {
+            const next = prev.slice();
+            next[selectedCell] = 0;
+            return next;
+          });
+        } else if (e.key !== '0' && activeToolMeta?.group === 'line') {
+          e.preventDefault();
+          setDraftLine((prev) => prev.slice(0, -1));
+        } else if (e.key !== '0' && tool === 'killer') {
+          e.preventDefault();
+          setDraftCage((prev) =>
+            prev.includes(selectedCell)
+              ? prev.filter((c) => c !== selectedCell)
+              : prev.slice(0, -1)
+          );
+        } else if (e.key !== '0' && activeToolMeta?.group === 'pair') {
+          e.preventDefault();
+          setPairAnchor(null);
+        } else if (tool === 'evenodd') {
+          e.preventDefault();
+          setVariants((prev) => ({
+            ...prev,
+            parity: {
+              even: prev.parity.even.filter((c) => c !== selectedCell),
+              odd: prev.parity.odd.filter((c) => c !== selectedCell),
+            },
+          }));
+        }
+        return;
+      }
+
+      const isGridCellTarget = Boolean(e.target?.closest?.('[data-cell-index]'));
+      const isNonButtonTarget =
+        !e.target?.closest?.('button, a, input, select, textarea, [role="button"]');
+      const canActOnGrid = isGridCellTarget || isNonButtonTarget;
+
+      if (!canActOnGrid) return;
+
+      if (e.key === ' ' || e.code === 'Space') {
+        e.preventDefault();
+        handleCellClick(selectedCell);
+        return;
+      }
+
+      if (e.key === 'Enter') {
+        if (activeToolMeta?.group === 'line') {
+          e.preventDefault();
+          handleAddDraftLine();
+        } else if (tool === 'killer') {
+          e.preventDefault();
+          handleAddDraftCage();
+        } else if (activeToolMeta?.group === 'pair' || tool === 'evenodd') {
+          e.preventDefault();
+          handleCellClick(selectedCell);
+        }
+        return;
+      }
+
+      if (tool === 'sandwich') {
+        if (e.key === 'r' || e.key === 'R') {
+          e.preventDefault();
+          handleOpenSandwichEdit('rows', getRow(selectedCell));
+        } else if (e.key === 'c' || e.key === 'C') {
+          e.preventDefault();
+          handleOpenSandwichEdit('cols', getCol(selectedCell));
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown, true);
+    const suppressCellButtonActivation = (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ' && e.code !== 'Space') return;
+      if (e.target?.closest?.('[data-cell-index]')) {
+        e.preventDefault();
+      }
+    };
+    window.addEventListener('keypress', suppressCellButtonActivation, true);
+    window.addEventListener('keyup', suppressCellButtonActivation, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keypress', suppressCellButtonActivation, true);
+      window.removeEventListener('keyup', suppressCellButtonActivation, true);
+    };
+  }, [
+    showExportModal,
+    sandwichPrompt,
+    draftLine.length,
+    draftCage.length,
+    pairAnchor,
+    activeToolMeta,
+    tool,
+    selectedCell,
+    focusGridCell,
+    handleCellClick,
+    handleAddDraftLine,
+    handleAddDraftCage,
+    handleOpenSandwichEdit,
+  ]);
 
   const exportCode = useMemo(
     () => (showExportModal ? generateDefaultLevelsExportCode(levels) : ''),
@@ -585,7 +773,6 @@ export function BoardStudioScreen({
     URL.revokeObjectURL(url);
   };
 
-  const activeToolMeta = STUDIO_TOOLS.find((t) => t.id === tool);
   const displayValues = tool === 'solution' ? solution : givens;
   const displayGivensMask = useMemo(
     () => displayValues.map((v) => tool === 'givens' && v !== 0),
@@ -781,7 +968,10 @@ export function BoardStudioScreen({
                   <button
                     key={t.id}
                     type="button"
-                    onClick={() => setTool(t.id)}
+                    onClick={() => {
+                      setTool(t.id);
+                      focusGridCell(selectedCell);
+                    }}
                     className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
                       active
                         ? 'border-[#6085a8] bg-[#6085a8]/25 text-[var(--ink-primary)]'
@@ -799,11 +989,17 @@ export function BoardStudioScreen({
                 {activeToolMeta.hint}
                 {pairAnchor !== null && (
                   <span className="ml-2 text-[#c99352]">
-                    Anchor: {formatCoord(pairAnchor)} (click neighbor)
+                    Anchor: {formatCoord(pairAnchor)} (move to neighbor & press Space/Enter)
                   </span>
                 )}
               </p>
             )}
+
+            <p className="mt-1.5 font-mono text-[10px] text-[var(--ink-secondary)]/85">
+              <span className="text-[var(--accent-coral)]">Cell {formatCoord(selectedCell)}</span>
+              {' · '}
+              {getToolShortcutSummary(tool, activeToolMeta?.group)}
+            </p>
 
             {/* Line Builder Action Bar */}
             {activeToolMeta?.group === 'line' && (
@@ -847,6 +1043,13 @@ export function BoardStudioScreen({
                     max="45"
                     value={cageSumInput}
                     onChange={(e) => setCageSumInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddDraftCage();
+                        focusGridCell(selectedCell);
+                      }
+                    }}
                     className="w-16 rounded-lg border border-[#373f51] bg-[var(--bg-subtle)] px-2 py-1 font-mono text-xs text-[var(--ink-primary)]"
                   />
                 </label>
@@ -881,9 +1084,20 @@ export function BoardStudioScreen({
                   type="number"
                   min="0"
                   max="35"
+                  autoFocus
                   placeholder="Blank to clear"
                   value={sandwichPrompt.value}
                   onChange={(e) => setSandwichPrompt({ ...sandwichPrompt, value: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleSaveSandwichClue();
+                    } else if (e.key === 'Escape') {
+                      e.preventDefault();
+                      setSandwichPrompt(null);
+                      focusGridCell(selectedCell);
+                    }
+                  }}
                   className="w-28 rounded-lg border border-[#373f51] bg-[var(--bg-subtle)] px-2 py-1 font-mono text-xs text-[var(--ink-primary)]"
                 />
                 <button
@@ -905,23 +1119,26 @@ export function BoardStudioScreen({
           </div>
 
           {/* 9×9 Interactive Board */}
-          <SudokuBoard
-            values={displayValues}
-            givens={displayGivensMask}
-            notes={emptyNotes}
-            variants={variants}
-            selectedIndex={selectedCell}
-            showCoords={true}
-            onSelectCell={handleCellClick}
-            draftLine={draftLine}
-            draftCage={draftCage}
-            onClickSandwichRow={
-              tool === 'sandwich' ? (r) => handleOpenSandwichEdit('rows', r) : null
-            }
-            onClickSandwichCol={
-              tool === 'sandwich' ? (c) => handleOpenSandwichEdit('cols', c) : null
-            }
-          />
+          <div ref={boardContainerRef}>
+            <SudokuBoard
+              values={displayValues}
+              givens={displayGivensMask}
+              notes={emptyNotes}
+              variants={variants}
+              selectedIndex={selectedCell}
+              anchorIndex={pairAnchor}
+              showCoords={true}
+              onSelectCell={handleCellClick}
+              draftLine={draftLine}
+              draftCage={draftCage}
+              onClickSandwichRow={
+                tool === 'sandwich' ? (r) => handleOpenSandwichEdit('rows', r) : null
+              }
+              onClickSandwichCol={
+                tool === 'sandwich' ? (c) => handleOpenSandwichEdit('cols', c) : null
+              }
+            />
+          </div>
 
           {/* Digit Keypad + Solver Controls */}
           <div className="flex flex-col gap-2.5 rounded-sm border border-[var(--border-card)] bg-[var(--bg-card)] p-3">

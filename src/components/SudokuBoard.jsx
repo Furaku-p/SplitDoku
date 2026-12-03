@@ -21,6 +21,7 @@ export function SudokuBoard({
   notes,
   variants,
   selectedIndex,
+  anchorIndex = null,
   showCoords = true,
   mistakeFlash = null,
   boardShakeSeq = 0,
@@ -252,6 +253,7 @@ export function SudokuBoard({
                     isGiven={givens[idx]}
                     notes={notes[idx] || []}
                     isSelected={isSelected}
+                    isAnchor={anchorIndex === idx}
                     isPeer={isPeer}
                     isSameDigit={isSameDigit}
                     highlightedDigit={selectedDigit}

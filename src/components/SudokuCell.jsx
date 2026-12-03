@@ -9,6 +9,7 @@ export const SudokuCell = memo(function SudokuCell({
   isGiven,
   notes,
   isSelected,
+  isAnchor = false,
   isPeer,
   isSameDigit,
   highlightedDigit,
@@ -60,7 +61,9 @@ export const SudokuCell = memo(function SudokuCell({
       className={`relative z-[3] flex aspect-square w-full select-none items-center justify-center p-0 transition-colors duration-75 focus:outline-none ${rightBorder} ${bottomBorder} ${
         isSelected
           ? 'z-[5] ring-2 ring-inset ring-[var(--accent-coral)]'
-          : 'hover:bg-[var(--bg-peer)]/55'
+          : isAnchor
+            ? 'z-[4] ring-2 ring-inset ring-[#c99352]'
+            : 'hover:bg-[var(--bg-peer)]/55'
       }`}
     >
       {/* Joyful sage-teal celebration wave */}
