@@ -811,7 +811,7 @@ export function BoardStudioScreen({
               </span>
             )}
             <span className="hidden rounded-md border border-[#c99352]/45 bg-[#c99352]/14 px-2 py-1 font-mono text-[10px] font-bold tracking-wider text-[#c99352] md:inline-block">
-              DEV MODE (#dev)
+              DEV
             </span>
             {onLockDev && (
               <button

@@ -329,6 +329,183 @@ export const IconDice = (p) => (
     <circle cx="15.5" cy="15.5" r="1.2" fill="currentColor" stroke="none" />
   </SvgIcon>
 );
+export const IconUser = (p) => (
+  <SvgIcon {...p}>
+    <circle cx="12" cy="8.5" r="3.5" />
+    <path d="M5 19.5a7 7 0 0 1 14 0" />
+  </SvgIcon>
+);
+export const IconLogOut = (p) => (
+  <SvgIcon {...p}>
+    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+    <path d="M16 17l5-5-5-5" />
+    <path d="M21 12H9" />
+  </SvgIcon>
+);
+export const IconPodium = (p) => (
+  <SvgIcon {...p}>
+    <rect x="3" y="12" width="5" height="8" rx="1" />
+    <rect x="9.5" y="6" width="5" height="14" rx="1" />
+    <rect x="16" y="10" width="5" height="10" rx="1" />
+  </SvgIcon>
+);
+export const IconZap = (p) => (
+  <SvgIcon {...p}>
+    <polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2" />
+  </SvgIcon>
+);
+export const IconShield = (p) => (
+  <SvgIcon {...p}>
+    <path d="M12 3l7 3v5c0 5-3.2 8.4-7 10-3.8-1.6-7-5-7-10V6l7-3z" />
+  </SvgIcon>
+);
+export const IconEye = (p) => (
+  <SvgIcon {...p}>
+    <path d="M2.5 12s3.8-6.5 9.5-6.5S21.5 12 21.5 12s-3.8 6.5-9.5 6.5S2.5 12 2.5 12Z" />
+    <circle cx="12" cy="12" r="2.8" />
+  </SvgIcon>
+);
+export const IconLink = (p) => (
+  <SvgIcon {...p}>
+    <path d="M7 10l-3 3 3 3" />
+    <path d="M4 13h16" />
+    <path d="M17 8l3 3-3 3" />
+  </SvgIcon>
+);
+
+/**
+ * Crisp 100% Inline SVG Icons for all 13 Mode 3: SABOTAGE Power-Ups.
+ */
+export function PowerUpIcon({ type, size = 22, className = '' }) {
+  const common = {
+    width: size,
+    height: size,
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: '2',
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+    className,
+    'aria-hidden': true,
+  };
+
+  switch (type) {
+    case 'ink_fog':
+      return (
+        <svg {...common}>
+          <path d="M6.5 17.5h11a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 7.6 8.3 3.8 3.8 0 0 0 6.5 17.5Z" fill="currentColor" fillOpacity="0.2" />
+          <circle cx="9.5" cy="13.5" r="1.2" fill="currentColor" stroke="none" />
+          <circle cx="14.5" cy="12" r="1.5" fill="currentColor" stroke="none" />
+        </svg>
+      );
+    case 'phantom_mask':
+      return (
+        <svg {...common}>
+          <path d="M4 9.5c2.5-2 5-2 8-2s5.5 0 8 2v2.8c0 3-2.5 5.2-5 5.2-1.4 0-2.3-.7-3-1.6-.7.9-1.6 1.6-3 1.6-2.5 0-5-2.2-5-5.2V9.5Z" fill="currentColor" fillOpacity="0.16" />
+          <circle cx="9" cy="12" r="1.2" fill="currentColor" stroke="none" />
+          <circle cx="15" cy="12" r="1.2" fill="currentColor" stroke="none" />
+          <path d="M12 4.5v1.5" />
+        </svg>
+      );
+    case 'rule_blackout':
+      return (
+        <svg {...common}>
+          <path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6Z" />
+          <circle cx="12" cy="12" r="2.5" />
+          <path d="M4 4l16 16" strokeWidth="2.3" />
+        </svg>
+      );
+    case 'earthquake_shake':
+      return (
+        <svg {...common}>
+          <path d="M2.5 13h3l2.2-6 3.1 11 2.7-8 2.2 5 1.8-2h4" strokeWidth="2.2" />
+          <path d="M5 19h14" strokeOpacity="0.5" />
+        </svg>
+      );
+    case 'board_flip':
+      return (
+        <svg {...common}>
+          <path d="M7 7a6 6 0 0 1 10.2-1.5" />
+          <path d="M17.5 3v3.5H14" />
+          <path d="M17 17a6 6 0 0 1-10.2 1.5" />
+          <path d="M6.5 21v-3.5H10" />
+          <rect x="9.2" y="9.2" width="5.6" height="5.6" rx="1" />
+        </svg>
+      );
+    case 'mirror_lock':
+      return (
+        <svg {...common}>
+          <rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor" fillOpacity="0.14" />
+          <path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" />
+          <path d="M9.5 14l5 4M14.5 14l-5 4" strokeWidth="1.9" />
+        </svg>
+      );
+    case 'numpad_scramble':
+      return (
+        <svg {...common}>
+          <path d="M4 7h4l6 10h6" />
+          <path d="M17.5 14.5L20 17l-2.5 2.5" />
+          <path d="M4 17h4l2-3.3" />
+          <path d="M13.5 9.2L14 7h6" />
+          <path d="M17.5 4.5L20 7l-2.5 2.5" />
+        </svg>
+      );
+    case 'insight_reveal':
+      return (
+        <svg {...common}>
+          <path d="M9 18h6" />
+          <path d="M10 21h4" />
+          <path d="M12 3a6 6 0 0 0-3.7 10.7c.7.6 1.2 1.4 1.4 2.3h4.6c.2-.9.7-1.7 1.4-2.3A6 6 0 0 0 12 3Z" fill="currentColor" fillOpacity="0.18" />
+          <path d="M12 7v3M10.5 8.5h3" strokeWidth="1.8" />
+        </svg>
+      );
+    case 'candidate_scan':
+      return (
+        <svg {...common}>
+          <rect x="4" y="4" width="16" height="16" rx="3" />
+          <path d="M9.5 4v16M14.5 4v16M4 9.5h16M4 14.5h16" strokeOpacity="0.45" strokeWidth="1.4" />
+          <circle cx="12" cy="12" r="3.2" strokeWidth="2.1" />
+        </svg>
+      );
+    case 'aegis_shield':
+      return (
+        <svg {...common}>
+          <path d="M12 3l7.5 3v5.5c0 4.8-3.2 8.2-7.5 9.8-4.3-1.6-7.5-5-7.5-9.8V6L12 3Z" fill="currentColor" fillOpacity="0.18" />
+          <path d="M9.2 12l2 2 3.8-4" strokeWidth="2.2" />
+        </svg>
+      );
+    case 'heart_mend':
+      return (
+        <svg {...common}>
+          <path d="M20.2 5.4a5 5 0 0 0-7.2 0L12 6.4l-1-1a5 5 0 0 0-7.2 7.1l1 1L12 20.5l7.2-7 1-1a5 5 0 0 0 0-7.1Z" fill="currentColor" fillOpacity="0.2" />
+          <path d="M12 9.5v5M9.5 12h5" strokeWidth="2.1" />
+        </svg>
+      );
+    case 'chrono_freeze':
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="13" r="7.5" fill="currentColor" fillOpacity="0.12" />
+          <path d="M9.5 2.5h5M12 2.5v3" />
+          <path d="M12 9v8M8.5 13h7M9.6 10.6l4.8 4.8M14.4 10.6l-4.8 4.8" strokeWidth="1.7" />
+        </svg>
+      );
+    case 'backpack_pilfer':
+      return (
+        <svg {...common}>
+          <rect x="5" y="7" width="14" height="13" rx="3" fill="currentColor" fillOpacity="0.15" />
+          <path d="M9 7V5.5a3 3 0 0 1 6 0V7" />
+          <path d="M12 11v5M9.5 13.5L12 11l2.5 2.5" strokeWidth="2.1" />
+        </svg>
+      );
+    default:
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="8" />
+        </svg>
+      );
+  }
+}
 
 export function ThemeToggleButton({ theme, onToggle, className = '' }) {
   const isDark = theme === 'dark';

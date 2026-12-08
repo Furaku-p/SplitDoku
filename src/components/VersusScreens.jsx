@@ -5,7 +5,8 @@ import {
 } from '../engine/vsApiClient.js';
 import { generateRaceBoards } from '../engine/endlessGenerator.js';
 import { soundEngine } from '../engine/soundEngine.js';
-import { loadVsPlayerName, saveVsPlayerName } from '../state/storage.js';
+import { ProfileNavButton } from './AuthScreen.jsx';
+import { VARIANT_FOLDERS } from '../data/variantCatalog.js';
 import {
   ThemeToggleButton,
   IconArrowLeft,
@@ -20,8 +21,7 @@ import {
   IconSparkles,
   IconUsers,
   IconBot,
-  IconLock,
-  IconDice,
+  IconZap,
 } from './Icons.jsx';
 
 const VARIANT_POOL_OPTIONS = [
@@ -32,68 +32,22 @@ const VARIANT_POOL_OPTIONS = [
 
 const HEART_OPTIONS = [3, 5, 10];
 const BOARD_COUNT_OPTIONS = [1, 2, 3, 4, 5];
-
-const RANDOM_CALLSIGNS = [
-  'GridFox',
-  'LogicAce',
-  'ThermoPro',
-  'KropkiKid',
-  'CageMaster',
-  'Whisperer',
-  'NineNine',
-  'ZenSolver',
-  'ArrowAce',
-  'BoxWizard',
-  'ParityPro',
-  'ZipperZen',
-];
-
-const STEP_LABELS = ['Callsign', 'Mode', 'Arena', 'Room Lobby'];
-
-function StepIndicator({ currentStep }) {
-  return (
-    <div
-      aria-label={`Step ${currentStep} of 4`}
-      className="flex flex-col items-center gap-1.5"
-    >
-      <div className="flex items-center gap-2">
-        <span className="font-tabular rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--ink-secondary)]">
-          Step {currentStep} of 4
-        </span>
-        <span className="hidden text-xs font-extrabold text-[var(--ink-primary)] sm:inline">
-          {STEP_LABELS[currentStep - 1]}
-        </span>
-      </div>
-      <div className="flex items-center gap-1.5">
-        {[1, 2, 3, 4].map((n) => (
-          <span
-            key={n}
-            className={`h-1.5 rounded-full transition-all duration-200 ${
-              n === currentStep
-                ? 'w-7 bg-[var(--accent-coral)]'
-                : n < currentStep
-                  ? 'w-3.5 bg-[var(--accent-teal)]'
-                  : 'w-3.5 bg-[var(--border-card-lip)]'
-            }`}
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
+const SABOTAGE_BOARD_COUNTS = [1, 2, 3];
+const SPECIFIC_VARIANTS = VARIANT_FOLDERS.filter((f) => f.id !== 'classic' && f.id !== 'hybrid');
 
 /* -------------------------------------------------------------------------- */
-/* STEPS 1–3: SEQUENTIAL VERSUS ENTRY FLOW                                    */
-/*   Step 1: Enter Callsign (Bikin Nama)                                      */
-/*   Step 2: Select Versus Mode (Pilih Mode)                                  */
-/*   Step 3: Enter Arena (Create / Join / Local Bot Sparring)                 */
+/* STREAMLINED SEQUENTIAL VERSUS ENTRY (Auto-Username, No Step Indicators)    */
+/*   view === 'mode'  -> Select Versus Mode (Create & Play / Race / Sabotage) */
+/*   view === 'arena' -> Enter Arena (Create / Join / Local Bot Sparring)     */
 /* -------------------------------------------------------------------------- */
 
 export function VersusHubScreen({
   theme,
   onToggleTheme,
-  step = 1,
-  onStepChange,
+  authSession,
+  onOpenProfile,
+  view = 'mode', // 'mode' | 'arena'
+  onViewChange,
   selectedMode = 'create_play',
   onSelectMode,
   isOnline,
@@ -105,62 +59,26 @@ export function VersusHubScreen({
   onJoinOnlineRoom,
   onStartLocalBotRoom,
 }) {
-  const [playerName, setPlayerName] = useState(() => loadVsPlayerName() || '');
-  const [nameError, setNameError] = useState('');
+  const username = authSession?.user?.username || 'Player 1';
   const [joinCode, setJoinCode] = useState('');
   const [busyAction, setBusyAction] = useState('');
   const [arenaError, setArenaError] = useState('');
 
-  const handleNameChange = (val) => {
-    setPlayerName(val);
-    if (nameError && val.trim()) setNameError('');
-    saveVsPlayerName(val);
-  };
-
-  const handleRandomCallsign = () => {
-    soundEngine.playClick();
-    const candidates = RANDOM_CALLSIGNS.filter(
-      (n) => n.toLowerCase() !== playerName.trim().toLowerCase()
-    );
-    const pick = candidates[Math.floor(Math.random() * candidates.length)] || 'GridFox';
-    setPlayerName(pick);
-    saveVsPlayerName(pick);
-    setNameError('');
-  };
-
-  const handleStep1Continue = (e) => {
-    e.preventDefault();
-    const clean = playerName.trim().slice(0, 24);
-    if (!clean) {
-      setNameError('Please enter your callsign to continue.');
-      soundEngine.playMistake();
-      return;
-    }
-    setPlayerName(clean);
-    saveVsPlayerName(clean);
-    setNameError('');
-    soundEngine.playClick();
-    onStepChange(2);
-  };
-
-  const handleStep2Continue = () => {
-    soundEngine.playClick();
-    setArenaError('');
-    onStepChange(3);
-  };
-
   const handleBack = () => {
     soundEngine.playClick();
     setArenaError('');
-    setNameError('');
-    if (step <= 1) {
-      onBackToModes();
+    if (view === 'arena') {
+      onViewChange('mode');
     } else {
-      onStepChange(step - 1);
+      onBackToModes();
     }
   };
 
-  const cleanName = playerName.trim().slice(0, 24) || 'Player 1';
+  const handleContinueToArena = () => {
+    soundEngine.playClick();
+    setArenaError('');
+    onViewChange('arena');
+  };
 
   const handleCreateOnline = async () => {
     setArenaError('');
@@ -169,7 +87,7 @@ export function VersusHubScreen({
     try {
       await onCreateOnlineRoom({
         mode: selectedMode,
-        playerName: cleanName,
+        playerName: username,
         config: normalizeConfigForMode(selectedMode),
       });
     } catch (err) {
@@ -192,7 +110,7 @@ export function VersusHubScreen({
     try {
       await onJoinOnlineRoom({
         roomCode: cleanedCode,
-        playerName: cleanName,
+        playerName: username,
       });
     } catch (err) {
       setArenaError(err?.message || 'Could not join room.');
@@ -208,7 +126,7 @@ export function VersusHubScreen({
     try {
       await onStartLocalBotRoom({
         mode: selectedMode,
-        playerName: cleanName,
+        playerName: username,
         config: normalizeConfigForMode(selectedMode),
       });
     } catch (err) {
@@ -231,9 +149,18 @@ export function VersusHubScreen({
             <span>Back</span>
           </button>
 
-          <StepIndicator currentStep={step} />
+          <h1 className="text-base font-black tracking-tight text-[var(--ink-primary)] sm:text-lg">
+            {view === 'mode'
+              ? 'VS Duel'
+              : selectedMode === 'race'
+                ? 'RACE Arena'
+                : selectedMode === 'sabotage'
+                  ? 'SABOTAGE Arena'
+                  : 'CREATE & PLAY Arena'}
+          </h1>
 
           <div className="flex items-center gap-2">
+            <ProfileNavButton authSession={authSession} onClick={onOpenProfile} />
             <ThemeToggleButton theme={theme} onToggle={onToggleTheme} />
             <button
               type="button"
@@ -249,87 +176,18 @@ export function VersusHubScreen({
 
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-8 sm:px-6">
         {/* ============================================================== */}
-        {/* STEP 1 — ENTER CALLSIGN (Bikin Nama)                           */}
+        {/* SCREEN 1: SELECT VERSUS MODE                                   */}
         {/* ============================================================== */}
-        {step === 1 && (
-          <form
-            onSubmit={handleStep1Continue}
-            className="game-card animate-modal-enter mx-auto w-full max-w-md rounded-3xl p-6 sm:p-8"
-          >
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--accent-coral)]/15 text-[var(--accent-coral)]">
-              <IconTrophy className="h-7 w-7" />
-            </div>
-
-            <div className="mt-4 text-center">
-              <div className="text-[11px] font-extrabold uppercase tracking-widest text-[var(--accent-coral)]">
-                VS Duel · 1v1 Arena
-              </div>
-              <h1 className="mt-1 text-2xl font-black tracking-tight text-[var(--ink-primary)]">
-                Enter Your Callsign
-              </h1>
-              <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
-                Choose the name your opponent sees in the lobby and live duel HUD.
-              </p>
-            </div>
-
-            <div className="mt-6">
-              <label
-                htmlFor="vs-callsign-input"
-                className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-secondary)]"
-              >
-                Player Callsign
-              </label>
-              <div className="mt-2 flex items-center gap-2">
-                <input
-                  id="vs-callsign-input"
-                  type="text"
-                  autoFocus
-                  maxLength={24}
-                  value={playerName}
-                  onChange={(e) => handleNameChange(e.target.value)}
-                  placeholder="e.g. GridFox"
-                  className="min-w-0 flex-1 rounded-2xl border border-[var(--border-card)] bg-[var(--bg-input)] px-4 py-3 text-base font-extrabold text-[var(--ink-primary)] focus:border-[var(--accent-coral)] focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={handleRandomCallsign}
-                  title="Generate random callsign"
-                  aria-label="Generate random callsign"
-                  className="btn-soft-3d flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-[var(--ink-secondary)] hover:text-[var(--accent-coral)]"
-                >
-                  <IconDice className="h-5 w-5" />
-                </button>
-              </div>
-              {nameError && (
-                <p role="alert" className="mt-2 text-xs font-bold text-[var(--accent-rose)]">
-                  {nameError}
-                </p>
-              )}
-            </div>
-
-            <button
-              type="submit"
-              disabled={!playerName.trim()}
-              className="btn-primary-3d mt-6 flex w-full items-center justify-center gap-2 rounded-2xl px-6 py-3.5 text-sm font-black tracking-wide disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              <span>Continue →</span>
-            </button>
-          </form>
-        )}
-
-        {/* ============================================================== */}
-        {/* STEP 2 — SELECT VERSUS MODE (Pilih Mode)                       */}
-        {/* ============================================================== */}
-        {step === 2 && (
+        {view === 'mode' && (
           <div className="animate-modal-enter mx-auto flex w-full max-w-4xl flex-col gap-6">
             <div className="flex flex-col items-center text-center">
               <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border-card)] bg-[var(--bg-card)] px-3.5 py-1 text-xs font-extrabold text-[var(--ink-primary)] shadow-xs">
                 <IconUsers className="h-3.5 w-3.5 text-[var(--accent-coral)]" />
-                <span>{cleanName}</span>
+                <span>Playing as {username}</span>
               </div>
-              <h1 className="mt-3 text-2xl font-black tracking-tight text-[var(--ink-primary)] sm:text-3xl">
+              <h2 className="mt-3 text-2xl font-black tracking-tight text-[var(--ink-primary)] sm:text-3xl">
                 Select Versus Mode
-              </h1>
+              </h2>
               <p className="mt-1 text-xs text-[var(--ink-secondary)]">
                 Pick how you want to challenge your opponent head-to-head
               </p>
@@ -364,9 +222,9 @@ export function VersusHubScreen({
                       {selectedMode === 'create_play' ? 'Selected' : '1. Duel'}
                     </span>
                   </div>
-                  <h2 className="mt-4 text-lg font-black tracking-tight text-[var(--ink-primary)]">
+                  <h3 className="mt-4 text-lg font-black tracking-tight text-[var(--ink-primary)]">
                     1. CREATE &amp; PLAY
-                  </h2>
+                  </h3>
                   <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
                     Build a custom 9×9 puzzle with any of the 11 variants, then swap boards and solve!
                   </p>
@@ -407,9 +265,9 @@ export function VersusHubScreen({
                       {selectedMode === 'race' ? 'Selected' : '2. Speed'}
                     </span>
                   </div>
-                  <h2 className="mt-4 text-lg font-black tracking-tight text-[var(--ink-primary)]">
+                  <h3 className="mt-4 text-lg font-black tracking-tight text-[var(--ink-primary)]">
                     2. RACE
-                  </h2>
+                  </h3>
                   <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
                     1–5 identical randomized boards speed duel under one continuous stopwatch.
                   </p>
@@ -422,38 +280,54 @@ export function VersusHubScreen({
                 </div>
               </button>
 
-              {/* 3. SABOTAGE — Locked Coming Soon Card */}
-              <div
-                aria-disabled="true"
-                className="game-card flex flex-col justify-between rounded-3xl p-5 text-left opacity-70"
+              {/* 3. SABOTAGE — Unlocked Interactive Card */}
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  onSelectMode('sabotage');
+                }}
+                className={`game-card-interactive flex flex-col justify-between rounded-3xl p-5 text-left transition-all ${
+                  selectedMode === 'sabotage'
+                    ? 'ring-2 ring-[var(--accent-rose)]'
+                    : 'opacity-85'
+                }`}
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--bg-subtle)] text-[var(--ink-muted)]">
-                      <IconLock className="h-6 w-6" />
+                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-rose)]/15 text-[var(--accent-rose)]">
+                      <IconZap className="h-6 w-6" />
                     </span>
-                    <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-muted)]">
-                      Locked
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold ${
+                        selectedMode === 'sabotage'
+                          ? 'bg-[var(--accent-rose)] text-white'
+                          : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
+                      }`}
+                    >
+                      {selectedMode === 'sabotage' ? 'Selected' : '3. Chaos'}
                     </span>
                   </div>
-                  <h2 className="mt-4 text-lg font-black tracking-tight text-[var(--ink-primary)]">
+                  <h3 className="mt-4 text-lg font-black tracking-tight text-[var(--ink-primary)]">
                     3. SABOTAGE
-                  </h2>
+                  </h3>
                   <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
-                    Send live fog, ink blots, and digit locks to disrupt your rival&apos;s solve.
+                    2-slot Backpack, 90s Supply Drops &amp; 13 tactical Power-Ups to disrupt your rival!
                   </p>
                 </div>
 
-                <div className="mt-4 rounded-xl border border-dashed border-[var(--border-card-lip)] bg-[var(--bg-subtle)] px-3 py-2 text-center text-[11px] font-extrabold text-[var(--ink-secondary)]">
-                  Coming Soon
+                <div className="mt-4 flex flex-wrap gap-1.5 text-[10px] font-bold text-[var(--ink-secondary)]">
+                  <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5">1–3 Boards</span>
+                  <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5">5 Hearts</span>
+                  <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5">13 Power-Ups</span>
                 </div>
-              </div>
+              </button>
             </div>
 
             <div className="mx-auto w-full max-w-sm">
               <button
                 type="button"
-                onClick={handleStep2Continue}
+                onClick={handleContinueToArena}
                 className={`w-full rounded-2xl px-6 py-4 text-sm font-black tracking-wide ${
                   selectedMode === 'race' ? 'btn-teal-3d' : 'btn-primary-3d'
                 }`}
@@ -465,39 +339,49 @@ export function VersusHubScreen({
         )}
 
         {/* ============================================================== */}
-        {/* STEP 3 — ENTER ARENA (Create / Join / Local Bot Sparring)      */}
+        {/* SCREEN 2: CREATE / JOIN ARENA                                  */}
         {/* ============================================================== */}
-        {step === 3 && (
+        {view === 'arena' && (
           <div className="animate-modal-enter mx-auto flex w-full max-w-4xl flex-col gap-5">
-            {/* Selected Mode + Callsign Summary Header */}
+            {/* Selected Mode + Account Summary Header */}
             <div className="game-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-4">
               <div className="flex items-center gap-3">
                 <span
                   className={`flex h-11 w-11 items-center justify-center rounded-2xl ${
                     selectedMode === 'race'
                       ? 'bg-[var(--accent-teal)]/15 text-[var(--accent-teal)]'
-                      : 'bg-[var(--accent-coral)]/15 text-[var(--accent-coral)]'
+                      : selectedMode === 'sabotage'
+                        ? 'bg-[var(--accent-rose)]/15 text-[var(--accent-rose)]'
+                        : 'bg-[var(--accent-coral)]/15 text-[var(--accent-coral)]'
                   }`}
                 >
                   {selectedMode === 'race' ? (
                     <IconFlag className="h-5 w-5" />
+                  ) : selectedMode === 'sabotage' ? (
+                    <IconZap className="h-5 w-5" />
                   ) : (
                     <IconEdit className="h-5 w-5" />
                   )}
                 </span>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h1 className="text-lg font-black tracking-tight text-[var(--ink-primary)]">
-                      {selectedMode === 'race' ? 'RACE Arena' : 'CREATE & PLAY Arena'}
-                    </h1>
+                    <h2 className="text-lg font-black tracking-tight text-[var(--ink-primary)]">
+                      {selectedMode === 'race'
+                        ? 'RACE Arena'
+                        : selectedMode === 'sabotage'
+                          ? 'SABOTAGE Arena'
+                          : 'CREATE & PLAY Arena'}
+                    </h2>
                     <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--ink-secondary)]">
-                      {cleanName}
+                      {username}
                     </span>
                   </div>
                   <p className="text-xs text-[var(--ink-secondary)]">
                     {selectedMode === 'race'
                       ? 'Create or join a 1–5 board speed duel, or test offline against Bot Nova'
-                      : 'Create or join a custom puzzle swap room, or spar offline against Bot Nova'}
+                      : selectedMode === 'sabotage'
+                        ? 'Create or join a 1–3 board Power-Up duel, or spar offline against Bot Nova'
+                        : 'Create or join a custom puzzle swap room, or spar offline against Bot Nova'}
                   </p>
                 </div>
               </div>
@@ -565,7 +449,14 @@ export function VersusHubScreen({
                   </div>
                   <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
                     Host a new <span className="font-tabular font-bold">SV-XXXX</span> lobby for{' '}
-                    <strong>{selectedMode === 'race' ? 'Race' : 'Create & Play'}</strong> and invite Player 2.
+                    <strong>
+                      {selectedMode === 'race'
+                        ? 'Race'
+                        : selectedMode === 'sabotage'
+                          ? 'Sabotage'
+                          : 'Create & Play'}
+                    </strong>{' '}
+                    and invite Player 2.
                   </p>
                 </div>
                 <button
@@ -612,7 +503,7 @@ export function VersusHubScreen({
                 </button>
               </form>
 
-              {/* Choice 3: Local Bot Sparring (Highlighted automatically when offline) */}
+              {/* Choice 3: Local Bot Sparring */}
               <div
                 className={`game-card flex flex-col justify-between rounded-3xl p-5 ${
                   !isOnline
@@ -632,7 +523,14 @@ export function VersusHubScreen({
                   </div>
                   <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
                     Instant offline test match against <strong>Bot Nova</strong> in{' '}
-                    <strong>{selectedMode === 'race' ? 'Race' : 'Create & Play'}</strong> mode.
+                    <strong>
+                      {selectedMode === 'race'
+                        ? 'Race'
+                        : selectedMode === 'sabotage'
+                          ? 'Sabotage'
+                          : 'Create & Play'}
+                    </strong>{' '}
+                    mode.
                   </p>
                 </div>
                 <button
@@ -656,12 +554,14 @@ export function VersusHubScreen({
 }
 
 /* -------------------------------------------------------------------------- */
-/* STEP 4: ROOM LOBBY SCREEN (Copyable Code, P1 vs P2 Ready, Agreed Settings) */
+/* ROOM LOBBY SCREEN (Clean Back Button, No Step Indicators)                  */
 /* -------------------------------------------------------------------------- */
 
 export function VersusLobbyScreen({
   theme,
   onToggleTheme,
+  authSession,
+  onOpenProfile,
   client,
   session,
   onSessionUpdate,
@@ -670,6 +570,8 @@ export function VersusLobbyScreen({
   const { room, players, playerSlot, playerToken } = session;
   const isHost = playerSlot === 1;
   const isRace = room.mode === 'race';
+  const isSabotage = room.mode === 'sabotage';
+  const isBoardSequenceMode = isRace || isSabotage;
   const p1 = players.find((p) => p.playerSlot === 1) || null;
   const p2 = players.find((p) => p.playerSlot === 2) || null;
   const me = players.find((p) => p.playerSlot === playerSlot) || null;
@@ -761,9 +663,13 @@ export function VersusLobbyScreen({
     soundEngine.playClick();
     try {
       let boards = null;
-      if (isRace) {
+      if (isBoardSequenceMode) {
         await new Promise((r) => window.setTimeout(r, 30));
-        boards = generateRaceBoards(room.config.boardCount, room.config.variantPool);
+        boards = generateRaceBoards(
+          room.config.boardCount,
+          room.config.variantPool,
+          isSabotage ? 'Sabotage' : 'Race'
+        );
       }
       const res = await client.startMatch({
         roomCode: room.roomCode,
@@ -792,7 +698,9 @@ export function VersusLobbyScreen({
             <span>Back</span>
           </button>
 
-          <StepIndicator currentStep={4} />
+          <h1 className="text-base font-black tracking-tight text-[var(--ink-primary)] sm:text-lg">
+            {isRace ? 'Race Lobby' : isSabotage ? 'Sabotage Lobby' : 'Create & Play Lobby'}
+          </h1>
 
           <div className="flex items-center gap-2">
             {client.isOfflineBot ? (
@@ -804,6 +712,7 @@ export function VersusLobbyScreen({
                 Live 1.5s Sync
               </span>
             )}
+            <ProfileNavButton authSession={authSession} onClick={onOpenProfile} />
             <ThemeToggleButton theme={theme} onToggle={onToggleTheme} />
           </div>
         </div>
@@ -818,13 +727,8 @@ export function VersusLobbyScreen({
                 Room Code
               </span>
               <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[10px] font-extrabold text-[var(--ink-secondary)]">
-                {isRace ? 'RACE' : 'CREATE & PLAY'}
+                {isRace ? 'RACE' : isSabotage ? 'SABOTAGE' : 'CREATE & PLAY'}
               </span>
-              {client.isOfflineBot && (
-                <span className="rounded-full bg-[var(--accent-amber)]/20 px-2 py-0.5 text-[10px] font-extrabold text-[var(--accent-amber)] sm:hidden">
-                  Local Bot
-                </span>
-              )}
             </div>
             <div className="font-tabular mt-1 text-3xl font-black tracking-widest text-[var(--accent-coral)] sm:text-4xl">
               {room.roomCode}
@@ -909,18 +813,18 @@ export function VersusLobbyScreen({
               </h2>
               <p className="text-xs text-[var(--ink-secondary)]">
                 {isHost
-                  ? isRace
+                  ? isBoardSequenceMode
                     ? 'Host controls — changing any setting resets Player 2 Ready status.'
                     : 'Fixed competitive ruleset for Create & Play duels.'
                   : 'Configured by Host (Player 1). Review and click Ready when you agree.'}
               </p>
             </div>
             <span className="rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-[11px] font-extrabold text-[var(--ink-secondary)]">
-              {isRace ? 'Race Mode' : 'Create & Play'}
+              {isRace ? 'Race Mode' : isSabotage ? 'Sabotage Mode' : 'Create & Play'}
             </span>
           </div>
 
-          {!isRace ? (
+          {!isBoardSequenceMode ? (
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-2xl border border-[var(--border-card)] bg-[var(--bg-subtle)]/70 p-3.5">
                 <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--ink-secondary)]">
@@ -949,6 +853,125 @@ export function VersusLobbyScreen({
                   All 11 + Classic
                 </div>
                 <div className="text-[11px] text-[var(--ink-muted)]">Swap &amp; solve duel</div>
+              </div>
+            </div>
+          ) : isSabotage ? (
+            <div className="mt-4 flex flex-col gap-4">
+              {/* Fixed 5 Hearts + 90s Drop Summary */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-2xl border border-[var(--border-card)] bg-[var(--bg-subtle)]/70 p-3">
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--ink-secondary)]">
+                    <IconHeart filled className="h-3.5 w-3.5 text-[var(--accent-rose)]" />
+                    <span>Match Hearts</span>
+                  </div>
+                  <div className="mt-0.5 text-sm font-black text-[var(--ink-primary)]">5 Hearts (Fixed)</div>
+                </div>
+                <div className="rounded-2xl border border-[var(--border-card)] bg-[var(--bg-subtle)]/70 p-3">
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--ink-secondary)]">
+                    <IconZap className="h-3.5 w-3.5 text-[var(--accent-rose)]" />
+                    <span>Supply Drops</span>
+                  </div>
+                  <div className="mt-0.5 text-sm font-black text-[var(--ink-primary)]">Every 90s · 2 Slots</div>
+                </div>
+              </div>
+
+              {/* Board Count 1-3 */}
+              <div>
+                <div className="mb-2 text-xs font-extrabold text-[var(--ink-secondary)]">
+                  Number of Boards (1–3)
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {SABOTAGE_BOARD_COUNTS.map((count) => {
+                    const active = Number(room.config.boardCount) === count;
+                    return (
+                      <button
+                        key={count}
+                        type="button"
+                        disabled={!isHost || Boolean(busy)}
+                        onClick={() => handleUpdateConfig({ boardCount: count })}
+                        className={`rounded-xl py-2.5 font-tabular text-sm font-black transition-all ${
+                          active
+                            ? 'btn-primary-3d'
+                            : 'btn-soft-3d text-[var(--ink-primary)] disabled:opacity-65'
+                        }`}
+                      >
+                        {count} Board{count > 1 ? 's' : ''}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Variant Pool: Classic, Hybrid Mix, or Specific Variant */}
+              <div>
+                <div className="mb-2 text-xs font-extrabold text-[var(--ink-secondary)]">
+                  Variant Pool (Classic, Hybrid Mix, or Specific Variant)
+                </div>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {[
+                    { id: 'classic', label: 'Classic', desc: 'Pure 9×9 Classic boards' },
+                    { id: 'hybrid', label: 'Hybrid Mix', desc: 'Multi-variant chaos' },
+                  ].map((opt) => {
+                    const active = room.config.variantPool === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        disabled={!isHost || Boolean(busy)}
+                        onClick={() => handleUpdateConfig({ variantPool: opt.id })}
+                        className={`rounded-2xl p-3 text-left transition-all ${
+                          active
+                            ? 'border-2 border-[var(--accent-rose)] bg-[var(--accent-rose)]/10'
+                            : 'btn-soft-3d disabled:opacity-65'
+                        }`}
+                      >
+                        <div className="text-xs font-extrabold text-[var(--ink-primary)]">
+                          {opt.label}
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-[var(--ink-secondary)]">
+                          {opt.desc}
+                        </div>
+                      </button>
+                    );
+                  })}
+
+                  <div
+                    className={`rounded-2xl p-3 text-left ${
+                      room.config.variantPool !== 'classic' && room.config.variantPool !== 'hybrid'
+                        ? 'border-2 border-[var(--accent-rose)] bg-[var(--accent-rose)]/10'
+                        : 'border border-[var(--border-card)] bg-[var(--bg-subtle)]/60'
+                    }`}
+                  >
+                    <label
+                      htmlFor="sabotage-specific-variant"
+                      className="block text-xs font-extrabold text-[var(--ink-primary)]"
+                    >
+                      Specific Variant
+                    </label>
+                    <select
+                      id="sabotage-specific-variant"
+                      disabled={!isHost || Boolean(busy)}
+                      value={
+                        room.config.variantPool !== 'classic' && room.config.variantPool !== 'hybrid'
+                          ? room.config.variantPool
+                          : ''
+                      }
+                      onChange={(e) => {
+                        if (e.target.value) {
+                          handleUpdateConfig({ variantPool: e.target.value });
+                        }
+                      }}
+                      className="mt-1.5 w-full rounded-xl border border-[var(--border-card)] bg-[var(--bg-input)] px-2.5 py-1.5 text-xs font-bold text-[var(--ink-primary)] focus:border-[var(--accent-rose)] focus:outline-none disabled:opacity-65"
+                    >
+                      <option value="">Pick variant...</option>
+                      {SPECIFIC_VARIANTS.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.shortName}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
               </div>
             </div>
           ) : (
@@ -1073,13 +1096,15 @@ export function VersusLobbyScreen({
               className="btn-primary-3d flex-1 rounded-2xl px-6 py-3.5 text-sm font-extrabold disabled:cursor-not-allowed disabled:opacity-45"
             >
               {busy === 'start'
-                ? isRace
-                  ? `Generating ${room.config.boardCount} Race Board${room.config.boardCount > 1 ? 's' : ''}...`
+                ? isBoardSequenceMode
+                  ? `Generating ${room.config.boardCount} Board${room.config.boardCount > 1 ? 's' : ''}...`
                   : 'Starting Build Phase...'
                 : bothReady
                   ? isRace
                     ? 'Start Race Match'
-                    : 'Start Build Phase'
+                    : isSabotage
+                      ? 'Start Sabotage Match'
+                      : 'Start Build Phase'
                   : 'Waiting for Both Players Ready'}
             </button>
           )}

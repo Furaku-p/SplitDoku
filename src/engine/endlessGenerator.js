@@ -480,19 +480,22 @@ const SINGLE_VARIANT_POOL = [
 ];
 
 /**
- * Generates N (1–5) verified, uniquely solvable boards for Versus Race mode.
+ * Generates N (1–5) verified, uniquely solvable boards for Versus Race & Sabotage modes.
  * variantPool:
  *   - 'classic': All N boards are Classic 9×9
  *   - 'single': Picks 1 random non-classic variant and generates N boards of that variant
  *   - 'hybrid': Generates N Hybrid Mix boards (combining multiple variants)
+ *   - specific variant id ('thermo', 'killer', 'arrow', ...): All N boards use that variant
  */
-export function generateRaceBoards(boardCount = 3, variantPool = 'classic') {
+export function generateRaceBoards(boardCount = 3, variantPool = 'classic', modeLabel = 'Race') {
   const count = Math.max(1, Math.min(5, Math.round(Number(boardCount) || 3)));
   let folderId = 'classic';
   if (variantPool === 'single') {
     folderId = SINGLE_VARIANT_POOL[Math.floor(Math.random() * SINGLE_VARIANT_POOL.length)];
   } else if (variantPool === 'hybrid') {
     folderId = 'hybrid';
+  } else if (SINGLE_VARIANT_POOL.includes(variantPool)) {
+    folderId = variantPool;
   }
 
   const folderName = VARIANT_MAP[folderId]?.shortName || 'Classic';
@@ -501,9 +504,9 @@ export function generateRaceBoards(boardCount = 3, variantPool = 'classic') {
     const b = generateEndlessBoard(folderId);
     boards.push({
       ...b,
-      id: `race-${folderId}-${i + 1}-${Date.now().toString(36)}`,
-      title: `Race Board ${i + 1}/${count} · ${folderName}`,
-      difficulty: 'Race',
+      id: `${modeLabel.toLowerCase()}-${folderId}-${i + 1}-${Date.now().toString(36)}`,
+      title: `${modeLabel} Board ${i + 1}/${count} · ${folderName}`,
+      difficulty: modeLabel,
       estTime: 'Versus',
     });
   }

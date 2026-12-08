@@ -1,7 +1,13 @@
 import React, { useState, useRef } from 'react';
 import { VARIANT_FOLDERS, VARIANT_MAP } from '../data/variantCatalog.js';
-import { getBoardCompletionStats, formatDuration, normalizeDurationTier } from '../state/storage.js';
+import {
+  getBoardCompletionStats,
+  getPackStarStats,
+  formatDuration,
+  normalizeDurationTier,
+} from '../state/storage.js';
 import { detectActiveVariantTags } from '../engine/variantEngine.js';
+import { ProfileNavButton } from './AuthScreen.jsx';
 import {
   SudoVerseEmblem,
   SoloCardIllustration,
@@ -22,6 +28,8 @@ import {
   IconInfinity,
   IconSparkles,
   IconRestart,
+  IconPodium,
+  IconUsers,
 } from './Icons.jsx';
 
 const DIFF_STYLE = {
@@ -56,7 +64,8 @@ function CreatorCodeModal({ isOpen, onUnlock, onClose }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (code.trim() === '#dev') {
+    const cleaned = code.trim().toLowerCase();
+    if (cleaned === '#dev' || cleaned === '#tester') {
       setCode('');
       setError(false);
       onClose();
@@ -146,7 +155,12 @@ function useRapidTapTrigger(enabled, onTrigger) {
 export function MainMenuScreen({
   theme,
   onToggleTheme,
+  authSession,
+  onOpenProfile,
+  onOpenLeaderboard,
   resumeInfo,
+  totalEarnedStars,
+  totalMaxStars,
   totalCompleted,
   totalBoards,
   onPlay,
@@ -154,10 +168,12 @@ export function MainMenuScreen({
   onOpenOptions,
   onQuit,
 }) {
+  const isGuest = !authSession || (authSession.isGuest && !authSession.isTester);
   return (
     <div className="relative flex min-h-screen flex-col items-center justify-center px-4 py-10">
-      {/* Top-right Theme Toggle */}
-      <div className="absolute right-4 top-4 sm:right-6 sm:top-6">
+      {/* Top-right Profile Tab & Theme Toggle */}
+      <div className="absolute right-4 top-4 flex items-center gap-2 sm:right-6 sm:top-6">
+        <ProfileNavButton authSession={authSession} onClick={onOpenProfile} />
         <ThemeToggleButton theme={theme} onToggle={onToggleTheme} />
       </div>
 
@@ -173,7 +189,7 @@ export function MainMenuScreen({
         <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[var(--border-card)] bg-[var(--bg-card)] px-3.5 py-1 text-xs font-bold text-[var(--ink-secondary)] shadow-xs">
           <IconStar filled className="h-3.5 w-3.5 text-[var(--accent-amber)]" />
           <span className="font-tabular">
-            {totalCompleted} / {totalBoards} Cleared
+            {totalEarnedStars} / {totalMaxStars} ★ · {totalCompleted}/{totalBoards} Cleared
           </span>
         </div>
 
@@ -216,6 +232,22 @@ export function MainMenuScreen({
           >
             <IconPlay className="h-5 w-5" />
             <span>PLAY</span>
+          </button>
+
+          {/* Dedicated Global Leaderboard Button directly below Play */}
+          <button
+            type="button"
+            onClick={onOpenLeaderboard}
+            title={
+              isGuest
+                ? 'Sign in with an account to access Online Multiplayer & Leaderboards'
+                : 'Open Global Leaderboard'
+            }
+            className="btn-soft-3d flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-3 text-sm font-extrabold text-[var(--ink-primary)]"
+          >
+            <IconTrophy className="h-4 w-4 text-[var(--accent-amber)]" />
+            <span>LEADERBOARD</span>
+            {isGuest && <IconLock className="h-3.5 w-3.5 text-[var(--ink-muted)]" />}
           </button>
 
           <div className="grid grid-cols-2 gap-3">
@@ -277,13 +309,18 @@ export function QuitScreen({ onReturnToMenu }) {
 export function ModeSelectScreen({
   theme,
   onToggleTheme,
-  totalCompleted,
-  totalBoards,
+  authSession,
+  onOpenProfile,
+  totalEarnedStars,
+  totalMaxStars,
   onSelectSolo,
   onSelectEndless,
+  onSelectCoop,
   onSelectVersus,
+  onGuestBlocked,
   onBack,
 }) {
+  const isGuest = !authSession || (authSession.isGuest && !authSession.isTester);
   return (
     <div className="flex min-h-screen flex-col">
       <header className="px-4 py-4 sm:px-6">
@@ -299,7 +336,10 @@ export function ModeSelectScreen({
           <h1 className="text-base font-extrabold tracking-tight text-[var(--ink-primary)] sm:text-lg">
             Choose a Mode
           </h1>
-          <ThemeToggleButton theme={theme} onToggle={onToggleTheme} />
+          <div className="flex items-center gap-2">
+            <ProfileNavButton authSession={authSession} onClick={onOpenProfile} />
+            <ThemeToggleButton theme={theme} onToggle={onToggleTheme} />
+          </div>
         </div>
       </header>
 
@@ -317,7 +357,7 @@ export function ModeSelectScreen({
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 font-tabular text-xs font-bold text-[var(--ink-primary)]">
                 <IconStar filled className="h-3.5 w-3.5 text-[var(--accent-amber)]" />
-                {totalCompleted}/{totalBoards}
+                {totalEarnedStars}/{totalMaxStars}
               </span>
             </div>
 
@@ -370,17 +410,50 @@ export function ModeSelectScreen({
             </div>
           </button>
 
-          {/* 3. CO-OP — Playful Locked Card */}
-          <div className="game-card flex flex-col items-center justify-between rounded-3xl p-6 text-center opacity-80">
+          {/* 3. CO-OP — Unlocked 2-Player Co-Op Card (Sign In / #tester required for Guests) */}
+          <button
+            type="button"
+            onClick={() => {
+              if (isGuest) {
+                if (onGuestBlocked) onGuestBlocked('CO-OP');
+              } else if (onSelectCoop) {
+                onSelectCoop();
+              }
+            }}
+            title={
+              isGuest
+                ? 'Sign in with an account to access Online Multiplayer & Leaderboards'
+                : 'Enter 2-Player CO-OP'
+            }
+            className={`group flex flex-col items-center justify-between rounded-3xl p-6 text-center ${
+              isGuest ? 'game-card opacity-85' : 'game-card-interactive'
+            }`}
+          >
             <div className="flex w-full items-center justify-between">
-              <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-secondary)]">
-                Locked
+              <span
+                className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                  isGuest
+                    ? 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
+                    : 'bg-[var(--accent-coral)]/15 text-[var(--accent-coral)]'
+                }`}
+              >
+                {isGuest ? 'Sign In Required' : '2P · 20 Levels'}
               </span>
-              <IconLock className="h-4 w-4 text-[var(--ink-muted)]" />
+              {isGuest ? (
+                <IconLock className="h-4 w-4 text-[var(--ink-muted)]" />
+              ) : (
+                <IconUsers className="h-4 w-4 text-[var(--accent-coral)]" />
+              )}
             </div>
 
-            <div className="my-5 flex h-20 w-20 items-center justify-center rounded-3xl bg-[var(--bg-subtle)] text-[var(--ink-muted)]">
-              <IconLock className="h-9 w-9" />
+            <div
+              className={`my-5 flex h-20 w-20 items-center justify-center rounded-3xl transition-transform ${
+                isGuest
+                  ? 'bg-[var(--bg-subtle)] text-[var(--ink-muted)]'
+                  : 'bg-[var(--accent-coral)]/15 text-[var(--accent-coral)] group-hover:scale-105'
+              }`}
+            >
+              {isGuest ? <IconLock className="h-9 w-9" /> : <IconUsers className="h-9 w-9" />}
             </div>
 
             <div>
@@ -388,30 +461,67 @@ export function ModeSelectScreen({
                 CO-OP
               </h2>
               <p className="mt-1 text-xs font-medium text-[var(--ink-secondary)]">
-                Team up on linked boards
+                {isGuest
+                  ? 'Sign in with an account to access Online Multiplayer & Leaderboards'
+                  : 'Dual 9×9 boards & Cross-Board linked clues'}
               </p>
             </div>
 
-            <div className="mt-5 w-full rounded-2xl border border-dashed border-[var(--border-card-lip)] bg-[var(--bg-subtle)] px-3 py-2.5 text-xs font-bold text-[var(--ink-secondary)]">
-              2-Player Bomb Mode — Coming Soon
-            </div>
-          </div>
+            {isGuest ? (
+              <div className="btn-soft-3d mt-5 w-full rounded-2xl py-3 text-xs font-extrabold text-[var(--accent-coral)]">
+                Sign In to Unlock
+              </div>
+            ) : (
+              <div className="btn-teal-3d mt-5 w-full rounded-2xl py-3 text-sm font-extrabold">
+                Play Co-Op
+              </div>
+            )}
+          </button>
 
-          {/* 4. VS DUEL — Unlocked 1v1 Versus Card */}
+          {/* 4. VS DUEL — Unlocked for Accounts, Locked with Sign-In Prompt for Guests */}
           <button
             type="button"
-            onClick={onSelectVersus}
-            className="game-card-interactive group flex flex-col items-center justify-between rounded-3xl p-6 text-center"
+            onClick={() => {
+              if (isGuest) {
+                if (onGuestBlocked) onGuestBlocked('VS Duel');
+              } else {
+                onSelectVersus();
+              }
+            }}
+            title={
+              isGuest
+                ? 'Sign in with an account to access Online Multiplayer & Leaderboards'
+                : 'Enter 1v1 VS Duel'
+            }
+            className={`group flex flex-col items-center justify-between rounded-3xl p-6 text-center ${
+              isGuest ? 'game-card opacity-85' : 'game-card-interactive'
+            }`}
           >
             <div className="flex w-full items-center justify-between">
-              <span className="rounded-full bg-[var(--accent-amber)]/20 px-2.5 py-1 text-[11px] font-bold text-[var(--accent-amber)]">
-                1v1 · Online / Bot
+              <span
+                className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                  isGuest
+                    ? 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
+                    : 'bg-[var(--accent-amber)]/20 text-[var(--accent-amber)]'
+                }`}
+              >
+                {isGuest ? 'Sign In Required' : '1v1 · Online / Bot'}
               </span>
-              <IconTrophy className="h-4 w-4 text-[var(--accent-amber)]" />
+              {isGuest ? (
+                <IconLock className="h-4 w-4 text-[var(--ink-muted)]" />
+              ) : (
+                <IconTrophy className="h-4 w-4 text-[var(--accent-amber)]" />
+              )}
             </div>
 
-            <div className="my-5 flex h-20 w-20 items-center justify-center rounded-3xl bg-[var(--accent-amber)]/15 text-[var(--accent-amber)] transition-transform group-hover:scale-105">
-              <IconTrophy className="h-9 w-9" />
+            <div
+              className={`my-5 flex h-20 w-20 items-center justify-center rounded-3xl transition-transform ${
+                isGuest
+                  ? 'bg-[var(--bg-subtle)] text-[var(--ink-muted)]'
+                  : 'bg-[var(--accent-amber)]/15 text-[var(--accent-amber)] group-hover:scale-105'
+              }`}
+            >
+              {isGuest ? <IconLock className="h-9 w-9" /> : <IconTrophy className="h-9 w-9" />}
             </div>
 
             <div>
@@ -419,13 +529,21 @@ export function ModeSelectScreen({
                 VS DUEL
               </h2>
               <p className="mt-1 text-xs font-medium text-[var(--ink-secondary)]">
-                Create &amp; Play custom swaps or 1–5 board Race duels
+                {isGuest
+                  ? 'Sign in with an account to access Online Multiplayer & Leaderboards'
+                  : 'Create & Play, Race & Sabotage 1v1 duels'}
               </p>
             </div>
 
-            <div className="btn-primary-3d mt-5 w-full rounded-2xl py-3 text-sm font-extrabold">
-              Enter VS Duel
-            </div>
+            {isGuest ? (
+              <div className="btn-soft-3d mt-5 w-full rounded-2xl py-3 text-xs font-extrabold text-[var(--accent-coral)]">
+                Sign In to Unlock
+              </div>
+            ) : (
+              <div className="btn-primary-3d mt-5 w-full rounded-2xl py-3 text-sm font-extrabold">
+                Enter VS Duel
+              </div>
+            )}
           </button>
         </div>
       </main>
@@ -440,6 +558,8 @@ export function ModeSelectScreen({
 export function EndlessHubScreen({
   theme,
   onToggleTheme,
+  authSession,
+  onOpenProfile,
   onBack,
   onLaunchEndlessVariant,
   onOpenOptions,
@@ -473,6 +593,7 @@ export function EndlessHubScreen({
           </div>
 
           <div className="flex items-center gap-2">
+            <ProfileNavButton authSession={authSession} onClick={onOpenProfile} />
             <ThemeToggleButton theme={theme} onToggle={onToggleTheme} />
             <button
               type="button"
@@ -528,6 +649,8 @@ export function EndlessHubScreen({
 export function SoloHubScreen({
   theme,
   onToggleTheme,
+  authSession,
+  onOpenProfile,
   levels,
   saves,
   devMode = false,
@@ -565,7 +688,7 @@ export function SoloHubScreen({
             {devMode && (
               <>
                 <span className="font-tabular rounded-full border border-[var(--accent-coral)]/50 bg-[var(--accent-coral)]/15 px-2.5 py-1 text-[11px] font-bold text-[var(--accent-coral)]">
-                  DEV MODE (#dev)
+                  DEV
                 </span>
                 <button
                   type="button"
@@ -584,6 +707,7 @@ export function SoloHubScreen({
                 </button>
               </>
             )}
+            <ProfileNavButton authSession={authSession} onClick={onOpenProfile} />
             <ThemeToggleButton theme={theme} onToggle={onToggleTheme} />
             <button
               type="button"
@@ -607,13 +731,9 @@ export function SoloHubScreen({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {VARIANT_FOLDERS.map((folder) => {
             const boards = levels[folder.id] || [];
-            const completedCount = boards.filter(
-              (b) => getBoardCompletionStats(b, saves[b.id]).status === 'completed'
-            ).length;
-            const inProgressCount = boards.filter(
-              (b) => getBoardCompletionStats(b, saves[b.id]).status === 'in_progress'
-            ).length;
-            const allDone = boards.length > 0 && completedCount === boards.length;
+            const packStats = getPackStarStats(boards, saves);
+            const allStarsEarned =
+              packStats.maxStars > 0 && packStats.earnedStars === packStats.maxStars;
 
             return (
               <button
@@ -629,18 +749,18 @@ export function SoloHubScreen({
 
                   <span
                     className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-tabular text-xs font-extrabold ${
-                      allDone
+                      allStarsEarned
                         ? 'bg-[var(--accent-teal)] text-white'
                         : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
                     }`}
                   >
                     <span>
-                      {completedCount}/{boards.length}
+                      {packStats.earnedStars}/{packStats.maxStars}
                     </span>
                     <IconStar
-                      filled={allDone || completedCount > 0}
+                      filled={allStarsEarned || packStats.earnedStars > 0}
                       className={`h-3.5 w-3.5 ${
-                        allDone ? 'text-white' : 'text-[var(--accent-amber)]'
+                        allStarsEarned ? 'text-white' : 'text-[var(--accent-amber)]'
                       }`}
                     />
                   </span>
@@ -651,7 +771,7 @@ export function SoloHubScreen({
                     <h2 className="text-base font-extrabold text-[var(--ink-primary)]">
                       {folder.shortName}
                     </h2>
-                    {inProgressCount > 0 && (
+                    {packStats.inProgressCount > 0 && (
                       <span className="rounded-full bg-[var(--accent-coral)]/15 px-2 py-0.5 text-[10px] font-bold text-[var(--accent-coral)]">
                         In Play
                       </span>
@@ -677,6 +797,8 @@ export function SoloHubScreen({
 export function FolderScreen({
   theme,
   onToggleTheme,
+  authSession,
+  onOpenProfile,
   folderId,
   boards,
   saves,
@@ -686,10 +808,12 @@ export function FolderScreen({
   onBack,
   onOpenBoard,
   onResetBoard,
+  onOpenLevelRank,
   onOpenRules,
   onOpenStudio,
 }) {
   const folder = VARIANT_MAP[folderId] || VARIANT_FOLDERS[0];
+  const packStats = getPackStarStats(boards, saves);
   const [showCodePrompt, setShowCodePrompt] = useState(false);
   const [confirmResetId, setConfirmResetId] = useState(null);
   const handleTitleTap = useRapidTapTrigger(!devMode, () => setShowCodePrompt(true));
@@ -712,9 +836,20 @@ export function FolderScreen({
                 <VariantSymbol variantId={folder.id} size={22} />
               </span>
               <div>
-                <h1 className="text-base font-black tracking-tight text-[var(--ink-primary)] sm:text-lg">
-                  {folder.name}
-                </h1>
+                <div className="flex items-center gap-2">
+                  <h1 className="text-base font-black tracking-tight text-[var(--ink-primary)] sm:text-lg">
+                    {folder.name}
+                  </h1>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 font-tabular text-xs font-extrabold text-[var(--ink-secondary)]">
+                    <span>
+                      {packStats.earnedStars}/{packStats.maxStars}
+                    </span>
+                    <IconStar
+                      filled={packStats.earnedStars > 0}
+                      className="h-3.5 w-3.5 text-[var(--accent-amber)]"
+                    />
+                  </span>
+                </div>
                 <p className="hidden text-xs text-[var(--ink-secondary)] sm:block">
                   {folder.tagline}
                 </p>
@@ -735,7 +870,7 @@ export function FolderScreen({
             {devMode && (
               <>
                 <span className="font-tabular hidden rounded-full border border-[var(--accent-coral)]/50 bg-[var(--accent-coral)]/15 px-2.5 py-1 text-[11px] font-bold text-[var(--accent-coral)] sm:inline-block">
-                  DEV MODE (#dev)
+                  DEV
                 </span>
                 <button
                   type="button"
@@ -754,6 +889,7 @@ export function FolderScreen({
                 </button>
               </>
             )}
+            <ProfileNavButton authSession={authSession} onClick={onOpenProfile} />
             <ThemeToggleButton theme={theme} onToggle={onToggleTheme} />
           </div>
         </div>
@@ -895,7 +1031,7 @@ export function FolderScreen({
                     </div>
                   ) : (
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         {stats.status === 'completed' ? (
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-teal)]/15 px-3 py-1 text-xs font-extrabold text-[var(--accent-teal)]">
                             <span>Cleared</span>
@@ -911,6 +1047,21 @@ export function FolderScreen({
                             <span>Play</span>
                           </span>
                         )}
+
+                        {/* Per-Level Rank Button directly to the right of Play / Resume / Cleared */}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (onOpenLevelRank) onOpenLevelRank(board);
+                          }}
+                          title={`Global Rankings for ${board.title}`}
+                          aria-label={`Rankings for ${board.title}`}
+                          className="btn-soft-3d inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-extrabold text-[var(--ink-primary)] hover:text-[var(--accent-amber)]"
+                        >
+                          <IconPodium className="h-3 w-3 text-[var(--accent-amber)]" />
+                          <span>Rank</span>
+                        </button>
 
                         {canReset && (
                           <button

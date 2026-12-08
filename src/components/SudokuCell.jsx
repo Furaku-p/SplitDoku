@@ -17,6 +17,9 @@ export const SudokuCell = memo(function SudokuCell({
   mistakeSeq,
   pulseDelayMs,
   pulseSeq,
+  isFogged = false,
+  isPhantomMasked = false,
+  dimGiven = false,
   onSelect,
 }) {
   const row = getRow(index);
@@ -86,21 +89,25 @@ export const SudokuCell = memo(function SudokuCell({
       )}
 
       {/* Main Digit: Deep Charcoal Givens vs Rich Cobalt Player Digits */}
-      {!showMistake && value !== 0 && (
+      {!showMistake && !isFogged && value !== 0 && (
         <span
-          key={`val-${value}-${isGiven ? 'g' : 'p'}`}
+          key={`val-${isPhantomMasked ? 'q' : value}-${isGiven ? 'g' : 'p'}`}
           className={`font-tabular relative z-[4] leading-none ${
-            isGiven
-              ? 'text-xl font-bold text-[var(--ink-primary)] sm:text-2xl md:text-[1.75rem]'
-              : 'animate-digit-pop text-xl font-bold text-[var(--ink-player)] sm:text-2xl md:text-[1.75rem]'
+            isPhantomMasked
+              ? 'text-xl font-black text-[var(--accent-plum)] sm:text-2xl md:text-[1.75rem]'
+              : isGiven
+                ? dimGiven
+                  ? 'text-xl font-normal text-[var(--ink-muted)] opacity-55 sm:text-2xl md:text-[1.75rem]'
+                  : 'text-xl font-bold text-[var(--ink-primary)] sm:text-2xl md:text-[1.75rem]'
+                : 'animate-digit-pop text-xl font-bold text-[var(--ink-player)] sm:text-2xl md:text-[1.75rem]'
           }`}
         >
-          {value}
+          {isPhantomMasked ? '?' : value}
         </span>
       )}
 
       {/* 3x3 Pencil Marks */}
-      {!showMistake && value === 0 && notes.length > 0 && (
+      {!showMistake && !isFogged && value === 0 && notes.length > 0 && (
         <div className="relative z-[4] grid h-full w-full grid-cols-3 grid-rows-3 p-[2px] sm:p-[3px]">
           {NOTE_DIGITS.map((d) => {
             const active = notes.includes(d);
@@ -121,6 +128,14 @@ export const SudokuCell = memo(function SudokuCell({
             );
           })}
         </div>
+      )}
+
+      {/* Mode 3 Sabotage: Ink Fog visual cover (cells remain fully clickable & editable) */}
+      {isFogged && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[5] bg-[#141124]/92 backdrop-blur-[2px]"
+        />
       )}
     </button>
   );

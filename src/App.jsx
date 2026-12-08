@@ -15,10 +15,23 @@ import {
   saveLastSession,
   resetAllProgressStorage,
   getBoardCompletionStats,
+  getPackStarStats,
+  collectSyncableSoloScores,
   loadDevMode,
   saveDevMode,
   isDevUrlHash,
+  loadAuthSession,
+  saveAuthSession,
+  clearAuthSession,
+  createTesterGuestSession,
+  loadBestEndlessScore,
+  saveBestEndlessScore,
+  loadLocalVsWins,
+  incrementLocalVsWins,
 } from './state/storage.js';
+import { AuthScreen } from './components/AuthScreen.jsx';
+import { ProfileModal } from './components/ProfileModal.jsx';
+import { LeaderboardModal, GuestGateModal } from './components/LeaderboardModal.jsx';
 import {
   MainMenuScreen,
   QuitScreen,
@@ -32,20 +45,38 @@ import { BoardStudioScreen } from './components/BoardStudioScreen.jsx';
 import { VersusHubScreen, VersusLobbyScreen } from './components/VersusScreens.jsx';
 import { VersusBuilderScreen } from './components/VersusBuilderScreen.jsx';
 import { VersusGameplayScreen } from './components/VersusGameplayScreen.jsx';
+import { CoopHubScreen, CoopLobbyScreen } from './components/CoopScreens.jsx';
+import { CoopGameplayScreen } from './components/CoopGameplayScreen.jsx';
 import { OptionsModal } from './components/OptionsModal.jsx';
 import { RulesModal } from './components/RulesModal.jsx';
 import {
   checkOnlineApiAvailability,
   createOnlineVsClient,
   createLocalBotVsClient,
+  registerAccount,
+  loginAccount,
+  submitSoloScore,
+  submitEndlessScore,
+  submitVersusWin,
 } from './engine/vsApiClient.js';
+import {
+  createOnlineCoopClient,
+  createLocalCoopBotClient,
+} from './engine/coopApiClient.js';
+import {
+  loadCoopProgress,
+  saveCoopLevelResult,
+} from './engine/coopEngine.js';
 
 export default function App() {
-  const [screen, setScreen] = useState('menu'); // 'menu' | 'quit' | 'modeSelect' | 'soloHub' | 'folder' | 'play' | 'studio'
+  const [authSession, setAuthSession] = useState(() => loadAuthSession());
+  const [screen, setScreen] = useState(() => (loadAuthSession() ? 'menu' : 'auth'));
   const [options, setOptions] = useState(() => loadOptions());
   const [levels, setLevels] = useState(() => loadLevels());
   const [saves, setSaves] = useState(() => loadAllSaves());
   const [lastSession, setLastSession] = useState(() => loadLastSession());
+  const [bestEndlessScore, setBestEndlessScore] = useState(() => loadBestEndlessScore());
+  const [localVsWins, setLocalVsWins] = useState(() => loadLocalVsWins());
   const [devMode, setDevMode] = useState(() => loadDevMode());
   const [devToast, setDevToast] = useState('');
 
@@ -55,33 +86,284 @@ export default function App() {
   const [endlessBoard, setEndlessBoard] = useState(null);
   const [studioReturnScreen, setStudioReturnScreen] = useState('soloHub');
 
-  // Versus Mode state (4-step sequential flow: 1=Callsign, 2=Mode, 3=Arena, 4=Room Lobby)
-  const [vsStep, setVsStep] = useState(1);
+  // Streamlined Versus Mode state ('mode' -> 'arena' -> 'versusRoom')
+  const [vsView, setVsView] = useState('mode');
   const [vsSelectedMode, setVsSelectedMode] = useState('create_play');
   const [vsOnline, setVsOnline] = useState(false);
   const [vsCheckingOnline, setVsCheckingOnline] = useState(false);
   const [vsClient, setVsClient] = useState(null);
   const [vsSession, setVsSession] = useState(null);
 
+  // CO-OP Mode state
+  const [coopProgress, setCoopProgress] = useState(() => loadCoopProgress());
+  const [coopClient, setCoopClient] = useState(null);
+  const [coopSession, setCoopSession] = useState(null);
+
+  // Global Modals
   const [showOptions, setShowOptions] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
+  const [leaderboardModal, setLeaderboardModal] = useState(null); // { mode: 'global' | 'level', board?: object }
+  const [guestGateFeature, setGuestGateFeature] = useState(null); // string | null
   const [rulesModalVariantIds, setRulesModalVariantIds] = useState(null);
   const keyBufferRef = useRef({ text: '', timer: null });
 
-  const refreshVsOnlineStatus = useCallback(async () => {
+  const isGuest = !authSession || authSession.isGuest;
+  const isPrivileged = Boolean(devMode || authSession?.isTester);
+  const isTester = isPrivileged;
+  const isLockedGuest = isGuest && !isPrivileged;
+
+  const refreshOnlineStatus = useCallback(async () => {
     setVsCheckingOnline(true);
     const available = await checkOnlineApiAvailability();
     setVsOnline(available);
     setVsCheckingOnline(false);
   }, []);
 
+  // Check API availability on initial mount
+  useEffect(() => {
+    refreshOnlineStatus();
+  }, [refreshOnlineStatus]);
+
+  const updateCachedUser = useCallback((nextUser) => {
+    if (!nextUser) return;
+    setAuthSession((prev) => {
+      if (!prev || prev.isGuest) return prev;
+      const updated = { ...prev, user: nextUser };
+      saveAuthSession(updated);
+      return updated;
+    });
+  }, []);
+
+  // Account Auth Handlers
+  const handleRegister = useCallback(
+    async ({ username, password }) => {
+      const initialScores = collectSyncableSoloScores(levels, saves);
+      const res = await registerAccount({
+        username,
+        password,
+        initialScores,
+        bestEndlessScore,
+      });
+      const session = {
+        isGuest: false,
+        authToken: res.authToken,
+        user: res.user,
+      };
+      saveAuthSession(session);
+      setAuthSession(session);
+      soundEngine.playValidPlace(4);
+      setScreen('menu');
+    },
+    [levels, saves, bestEndlessScore]
+  );
+
+  const handleLogin = useCallback(
+    async ({ username, password }) => {
+      const syncScores = collectSyncableSoloScores(levels, saves);
+      const res = await loginAccount({
+        username,
+        password,
+        syncScores,
+        bestEndlessScore,
+      });
+      const session = {
+        isGuest: false,
+        authToken: res.authToken,
+        user: res.user,
+      };
+      saveAuthSession(session);
+      setAuthSession(session);
+      soundEngine.playValidPlace(4);
+      setScreen('menu');
+    },
+    [levels, saves, bestEndlessScore]
+  );
+
+  const handleContinueGuest = useCallback(() => {
+    const guestSession = { isGuest: true, isTester: false, authToken: null, user: null };
+    saveAuthSession(guestSession);
+    setAuthSession(guestSession);
+    setScreen('menu');
+  }, []);
+
+  const handleUnlockTester = useCallback(() => {
+    setDevMode(true);
+    saveDevMode(true);
+    setAuthSession((prev) => {
+      if (!prev || prev.isGuest) {
+        const nextSession = prev?.isTester && prev?.user?.username
+          ? prev
+          : createTesterGuestSession();
+        saveAuthSession(nextSession);
+        return nextSession;
+      }
+      const nextSession = { ...prev, isTester: true };
+      saveAuthSession(nextSession);
+      return nextSession;
+    });
+    soundEngine.playValidPlace(4);
+    const pendingFeature = guestGateFeature;
+    setGuestGateFeature(null);
+    setDevToast('DEV Mode Unlocked');
+    window.setTimeout(() => setDevToast(''), 2400);
+    if (pendingFeature === 'VS Duel') {
+      setVsClient(null);
+      setVsSession(null);
+      setVsView('mode');
+      setScreen('versusHub');
+      refreshOnlineStatus();
+    } else if (pendingFeature === 'CO-OP') {
+      setCoopClient(null);
+      setCoopSession(null);
+      setScreen('coopHub');
+      refreshOnlineStatus();
+    }
+  }, [guestGateFeature, refreshOnlineStatus]);
+
+  const handleLockTester = useCallback(() => {
+    setDevMode(false);
+    saveDevMode(false);
+    setAuthSession((prev) => {
+      if (!prev || prev.isGuest) {
+        const guestSession = { isGuest: true, isTester: false, authToken: null, user: null };
+        saveAuthSession(guestSession);
+        return guestSession;
+      }
+      const nextSession = { ...prev, isTester: false };
+      saveAuthSession(nextSession);
+      return nextSession;
+    });
+    setVsClient(null);
+    setVsSession(null);
+    setCoopClient(null);
+    setCoopSession(null);
+    setScreen((prev) => {
+      if (prev === 'studio') return 'soloHub';
+      if (isGuest && (prev === 'versusHub' || prev === 'versusRoom' || prev === 'coopHub' || prev === 'coopRoom')) {
+        return 'modeSelect';
+      }
+      return prev;
+    });
+    soundEngine.playClick();
+    setDevToast('DEV Mode Disabled');
+    window.setTimeout(() => setDevToast(''), 2200);
+  }, [isGuest]);
+
+  const handleUpdateTesterName = useCallback((rawName) => {
+    const clean = String(rawName || '').trim().slice(0, 24);
+    if (!clean) return;
+    setAuthSession((prev) => {
+      if (!prev || !prev.isTester) return prev;
+      const next = {
+        ...prev,
+        user: { ...prev.user, username: clean },
+      };
+      saveAuthSession(next);
+      return next;
+    });
+    setDevToast(`Tester callsign set to ${clean}`);
+    window.setTimeout(() => setDevToast(''), 2000);
+  }, []);
+
+  const handleSignOut = useCallback(() => {
+    clearAuthSession();
+    setAuthSession(null);
+    setVsClient(null);
+    setVsSession(null);
+    setShowProfile(false);
+    setLeaderboardModal(null);
+    setGuestGateFeature(null);
+    setScreen('auth');
+    refreshOnlineStatus();
+  }, [refreshOnlineStatus]);
+
+  const handleSwitchToAuth = useCallback(() => {
+    setShowProfile(false);
+    setLeaderboardModal(null);
+    setGuestGateFeature(null);
+    setScreen('auth');
+    refreshOnlineStatus();
+  }, [refreshOnlineStatus]);
+
+  // Score & Win Submission Handlers
+  const handleSoloBoardCleared = useCallback(
+    async ({ variantId, levelId, stars, bestTimeMs, heartsLeft }) => {
+      if (isLockedGuest) return;
+      if (!authSession?.authToken && !isTester) return;
+      try {
+        const res = await submitSoloScore({
+          authToken: authSession?.authToken || '',
+          isTester,
+          variantId,
+          levelId,
+          stars,
+          bestTimeMs,
+          heartsLeft,
+        });
+        if (res?.ok && res.user) {
+          updateCachedUser(res.user);
+        }
+      } catch {
+        // Offline or transient failure: local save is already preserved
+      }
+    },
+    [isLockedGuest, isTester, authSession?.authToken, updateCachedUser]
+  );
+
+  const handleEndlessBoardCleared = useCallback(
+    async ({ endlessScore }) => {
+      const nextBest = saveBestEndlessScore(endlessScore);
+      setBestEndlessScore(nextBest);
+      if (isLockedGuest) return;
+      if (!authSession?.authToken && !isTester) return;
+      try {
+        const res = await submitEndlessScore({
+          authToken: authSession?.authToken || '',
+          isTester,
+          endlessScore: nextBest,
+        });
+        if (res?.ok && res.user) {
+          updateCachedUser(res.user);
+        }
+      } catch {
+        // Keep local best cleanly
+      }
+    },
+    [isLockedGuest, isTester, authSession?.authToken, updateCachedUser]
+  );
+
+  const handleVersusMatchWon = useCallback(async () => {
+    const nextLocal = incrementLocalVsWins();
+    setLocalVsWins(nextLocal);
+    if (isLockedGuest) return;
+    if (!authSession?.authToken && !isTester) return;
+    try {
+      const res = await submitVersusWin({
+        authToken: authSession?.authToken || '',
+        isTester,
+      });
+      if (res?.ok && res.user) {
+        updateCachedUser(res.user);
+      }
+    } catch {
+      // Ignore offline errors
+    }
+  }, [isLockedGuest, isTester, authSession?.authToken, updateCachedUser]);
+
+  // Versus Navigation Handlers (Locked Guest blocked; #tester & Accounts allowed)
   const handleOpenVersusHub = useCallback(() => {
+    if (isLockedGuest) {
+      soundEngine.playMistake();
+      setGuestGateFeature('VS Duel');
+      return;
+    }
     soundEngine.playClick();
     setVsClient(null);
     setVsSession(null);
-    setVsStep(1);
+    setVsView('mode');
     setScreen('versusHub');
-    refreshVsOnlineStatus();
-  }, [refreshVsOnlineStatus]);
+    refreshOnlineStatus();
+  }, [isLockedGuest, refreshOnlineStatus]);
 
   const handleVsSessionUpdate = useCallback((nextData) => {
     setVsSession((prev) => ({
@@ -119,31 +401,72 @@ export default function App() {
     soundEngine.playClick();
     setVsClient(null);
     setVsSession(null);
-    setVsStep(3);
+    setVsView('arena');
     setScreen('versusHub');
   }, []);
 
-  const showDevNotice = useCallback((msg) => {
-    setDevToast(msg);
-    window.setTimeout(() => setDevToast(''), 2200);
+  // CO-OP Mode Handlers
+  const handleOpenCoopHub = useCallback(() => {
+    if (isLockedGuest) {
+      soundEngine.playMistake();
+      setGuestGateFeature('CO-OP');
+      return;
+    }
+    soundEngine.playClick();
+    setCoopClient(null);
+    setCoopSession(null);
+    setScreen('coopHub');
+    refreshOnlineStatus();
+  }, [isLockedGuest, refreshOnlineStatus]);
+
+  const handleCoopSessionUpdate = useCallback((nextData) => {
+    setCoopSession((prev) => ({
+      ...(prev || {}),
+      ...nextData,
+      playerToken: nextData?.playerToken || prev?.playerToken || '',
+    }));
   }, []);
 
-  const unlockDevMode = useCallback(() => {
-    setDevMode(true);
-    saveDevMode(true);
-    soundEngine.playValidPlace(4);
-    showDevNotice('DEV MODE (#dev) Unlocked');
-  }, [showDevNotice]);
+  const handleCreateOnlineCoop = useCallback(async ({ playerName, config, unlockedLevel, isTester }) => {
+    const client = createOnlineCoopClient();
+    const res = await client.createRoom({ playerName, config, unlockedLevel, isTester });
+    setCoopClient(client);
+    setCoopSession(res);
+    setScreen('coopRoom');
+  }, []);
 
-  const lockDevMode = useCallback(() => {
-    setDevMode(false);
-    saveDevMode(false);
+  const handleJoinOnlineCoop = useCallback(async ({ roomCode, playerName, unlockedLevel, isTester }) => {
+    const client = createOnlineCoopClient();
+    const res = await client.joinRoom({ roomCode, playerName, unlockedLevel, isTester });
+    setCoopClient(client);
+    setCoopSession(res);
+    setScreen('coopRoom');
+  }, []);
+
+  const handleStartBotCoop = useCallback(async ({ playerName, config, unlockedLevel, isTester }) => {
+    const client = createLocalCoopBotClient({ botName: 'Bot Echo' });
+    const res = await client.createRoom({ playerName, config, unlockedLevel, isTester });
+    setCoopClient(client);
+    setCoopSession(res);
+    setScreen('coopRoom');
+  }, []);
+
+  const handleLeaveCoopRoom = useCallback(() => {
     soundEngine.playClick();
-    setScreen((prev) => (prev === 'studio' ? 'soloHub' : prev));
-    showDevNotice('Dev Mode Locked');
-  }, [showDevNotice]);
+    setCoopClient(null);
+    setCoopSession(null);
+    setScreen('coopHub');
+  }, []);
 
-  // Listen for live URL hash change (#dev)
+  const handleCoopLevelCleared = useCallback((levelId, result) => {
+    const nextProgress = saveCoopLevelResult(levelId, result);
+    setCoopProgress(nextProgress);
+  }, []);
+
+  // Unified Dev / Tester Mode (#dev) Handlers
+  const unlockDevMode = handleUnlockTester;
+  const lockDevMode = handleLockTester;
+
   useEffect(() => {
     const onHashChange = () => {
       if (isDevUrlHash()) {
@@ -154,10 +477,9 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, [unlockDevMode]);
 
-  // Secret keyboard sequence listener: type "#dev" while in Solo (SoloHub or Folder)
   useEffect(() => {
-    const inSoloSection = screen === 'soloHub' || screen === 'folder';
-    if (!inSoloSection || devMode) {
+    const inSoloSection = screen === 'soloHub' || screen === 'folder' || screen === 'modeSelect';
+    if (!inSoloSection || isPrivileged) {
       keyBufferRef.current.text = '';
       return undefined;
     }
@@ -170,7 +492,7 @@ export default function App() {
       }
       if (typeof e.key !== 'string' || e.key.length !== 1) return;
 
-      const nextText = (keyBufferRef.current.text + e.key).slice(-4);
+      const nextText = (keyBufferRef.current.text + e.key.toLowerCase()).slice(-7);
       keyBufferRef.current.text = nextText;
 
       if (keyBufferRef.current.timer) {
@@ -180,7 +502,7 @@ export default function App() {
         keyBufferRef.current.text = '';
       }, 2500);
 
-      if (nextText === '#dev') {
+      if (nextText.endsWith('#dev') || nextText.endsWith('#tester')) {
         keyBufferRef.current.text = '';
         unlockDevMode();
       }
@@ -193,15 +515,15 @@ export default function App() {
         window.clearTimeout(keyBufferRef.current.timer);
       }
     };
-  }, [screen, devMode, unlockDevMode]);
+  }, [screen, isPrivileged, unlockDevMode]);
 
-  // Sync document data-theme attribute (Warm Light default / Cozy Dark)
+  // Sync document theme
   useEffect(() => {
     const activeTheme = options.theme === 'dark' ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', activeTheme);
   }, [options.theme]);
 
-  // Sync audio synthesizer with options
+  // Sync audio synthesizer
   useEffect(() => {
     soundEngine.configure({
       masterSound: options.masterSound,
@@ -271,32 +593,38 @@ export default function App() {
 
   const openStudio = useCallback(
     (folderId, returnTo) => {
-      if (!devMode) return;
+      if (!isPrivileged) return;
       setActiveFolderId(folderId || 'classic');
       setStudioReturnScreen(returnTo);
       setScreen('studio');
       soundEngine.playClick();
     },
-    [devMode]
+    [isPrivileged]
   );
 
-  // Compute global completion summary
-  const { totalBoards, totalCompleted } = useMemo(() => {
+  // Global star & board completion summary (maxStars = totalBoards * 3)
+  const { totalBoards, totalCompleted, totalEarnedStars, totalMaxStars } = useMemo(() => {
     let boardsCount = 0;
     let doneCount = 0;
+    let earnedStars = 0;
+    let maxStars = 0;
     for (const folder of VARIANT_FOLDERS) {
       const list = levels[folder.id] || [];
-      boardsCount += list.length;
-      for (const b of list) {
-        if (getBoardCompletionStats(b, saves[b.id]).status === 'completed') {
-          doneCount++;
-        }
-      }
+      const pack = getPackStarStats(list, saves);
+      boardsCount += pack.totalBoards;
+      doneCount += pack.completedCount;
+      earnedStars += pack.earnedStars;
+      maxStars += pack.maxStars;
     }
-    return { totalBoards: boardsCount, totalCompleted: doneCount };
+    return {
+      totalBoards: boardsCount,
+      totalCompleted: doneCount,
+      totalEarnedStars: earnedStars,
+      totalMaxStars: maxStars,
+    };
   }, [levels, saves]);
 
-  // Resolve Resume Last Board shortcut if an active unfinished board exists
+  // Resolve Resume Last Board shortcut
   const resumeInfo = useMemo(() => {
     if (lastSession?.folderId && lastSession?.boardId) {
       const list = levels[lastSession.folderId] || [];
@@ -308,7 +636,6 @@ export default function App() {
         }
       }
     }
-    // Fallback: find most recently updated in_progress board across all folders
     let latest = null;
     for (const folder of VARIANT_FOLDERS) {
       for (const board of levels[folder.id] || []) {
@@ -336,13 +663,50 @@ export default function App() {
 
   const activeTheme = options.theme === 'dark' ? 'dark' : 'light';
 
+  const handleOpenProfile = useCallback(() => {
+    soundEngine.playClick();
+    setShowProfile(true);
+  }, []);
+
+  const handleOpenGlobalLeaderboard = useCallback(() => {
+    soundEngine.playClick();
+    setLeaderboardModal({ mode: 'global', board: null });
+  }, []);
+
+  const handleOpenLevelRank = useCallback((board) => {
+    soundEngine.playClick();
+    setLeaderboardModal({ mode: 'level', board });
+  }, []);
+
+  const handleGuestBlocked = useCallback((featureLabel) => {
+    soundEngine.playMistake();
+    setGuestGateFeature(featureLabel);
+  }, []);
+
   return (
     <>
+      {screen === 'auth' && (
+        <AuthScreen
+          theme={activeTheme}
+          onToggleTheme={handleToggleTheme}
+          isOnline={vsOnline}
+          checkingOnline={vsCheckingOnline}
+          onLogin={handleLogin}
+          onRegister={handleRegister}
+          onContinueGuest={handleContinueGuest}
+        />
+      )}
+
       {screen === 'menu' && (
         <MainMenuScreen
           theme={activeTheme}
           onToggleTheme={handleToggleTheme}
+          authSession={authSession}
+          onOpenProfile={handleOpenProfile}
+          onOpenLeaderboard={handleOpenGlobalLeaderboard}
           resumeInfo={resumeInfo}
+          totalEarnedStars={totalEarnedStars}
+          totalMaxStars={totalMaxStars}
           totalCompleted={totalCompleted}
           totalBoards={totalBoards}
           onPlay={() => {
@@ -374,8 +738,10 @@ export default function App() {
         <ModeSelectScreen
           theme={activeTheme}
           onToggleTheme={handleToggleTheme}
-          totalCompleted={totalCompleted}
-          totalBoards={totalBoards}
+          authSession={authSession}
+          onOpenProfile={handleOpenProfile}
+          totalEarnedStars={totalEarnedStars}
+          totalMaxStars={totalMaxStars}
           onSelectSolo={() => {
             soundEngine.playClick();
             setScreen('soloHub');
@@ -384,7 +750,9 @@ export default function App() {
             soundEngine.playClick();
             setScreen('endlessHub');
           }}
+          onSelectCoop={handleOpenCoopHub}
           onSelectVersus={handleOpenVersusHub}
+          onGuestBlocked={handleGuestBlocked}
           onBack={() => {
             soundEngine.playClick();
             setScreen('menu');
@@ -392,17 +760,86 @@ export default function App() {
         />
       )}
 
-      {screen === 'versusHub' && (
+      {screen === 'coopHub' && !isLockedGuest && (
+        <CoopHubScreen
+          theme={activeTheme}
+          onToggleTheme={handleToggleTheme}
+          authSession={authSession}
+          devMode={isPrivileged}
+          onOpenProfile={handleOpenProfile}
+          coopProgress={coopProgress}
+          isOnline={vsOnline}
+          checkingOnline={vsCheckingOnline}
+          onRecheckOnline={refreshOnlineStatus}
+          onBack={() => {
+            soundEngine.playClick();
+            setScreen('modeSelect');
+          }}
+          onOpenOptions={() => {
+            soundEngine.playClick();
+            setShowOptions(true);
+          }}
+          onCreateOnlineCoop={handleCreateOnlineCoop}
+          onJoinOnlineCoop={handleJoinOnlineCoop}
+          onStartBotCoop={handleStartBotCoop}
+        />
+      )}
+
+      {screen === 'coopRoom' && !isLockedGuest && coopClient && coopSession && (
+        <>
+          {coopSession.room.status === 'waiting' && (
+            <CoopLobbyScreen
+              theme={activeTheme}
+              onToggleTheme={handleToggleTheme}
+              authSession={authSession}
+              devMode={isPrivileged}
+              onOpenProfile={handleOpenProfile}
+              coopProgress={coopProgress}
+              client={coopClient}
+              session={coopSession}
+              onSessionUpdate={handleCoopSessionUpdate}
+              onLeaveRoom={handleLeaveCoopRoom}
+            />
+          )}
+
+          {(coopSession.room.status === 'playing' || coopSession.room.status === 'finished') && (
+            <CoopGameplayScreen
+              key={`${coopSession.room.roomCode}-coop-play`}
+              theme={activeTheme}
+              onToggleTheme={handleToggleTheme}
+              client={coopClient}
+              session={coopSession}
+              coopProgress={coopProgress}
+              options={options}
+              onSessionUpdate={handleCoopSessionUpdate}
+              onLevelCleared={handleCoopLevelCleared}
+              onLeaveMatch={handleLeaveCoopRoom}
+              onOpenRules={(ids) => {
+                soundEngine.playClick();
+                setRulesModalVariantIds(ids);
+              }}
+              onOpenOptions={() => {
+                soundEngine.playClick();
+                setShowOptions(true);
+              }}
+            />
+          )}
+        </>
+      )}
+
+      {screen === 'versusHub' && !isLockedGuest && (
         <VersusHubScreen
           theme={activeTheme}
           onToggleTheme={handleToggleTheme}
-          step={vsStep}
-          onStepChange={setVsStep}
+          authSession={authSession}
+          onOpenProfile={handleOpenProfile}
+          view={vsView}
+          onViewChange={setVsView}
           selectedMode={vsSelectedMode}
           onSelectMode={setVsSelectedMode}
           isOnline={vsOnline}
           checkingOnline={vsCheckingOnline}
-          onRecheckOnline={refreshVsOnlineStatus}
+          onRecheckOnline={refreshOnlineStatus}
           onBackToModes={() => {
             soundEngine.playClick();
             setScreen('modeSelect');
@@ -417,12 +854,14 @@ export default function App() {
         />
       )}
 
-      {screen === 'versusRoom' && vsClient && vsSession && (
+      {screen === 'versusRoom' && !isLockedGuest && vsClient && vsSession && (
         <>
           {vsSession.room.status === 'waiting' && (
             <VersusLobbyScreen
               theme={activeTheme}
               onToggleTheme={handleToggleTheme}
+              authSession={authSession}
+              onOpenProfile={handleOpenProfile}
               client={vsClient}
               session={vsSession}
               onSessionUpdate={handleVsSessionUpdate}
@@ -456,6 +895,7 @@ export default function App() {
               session={vsSession}
               options={options}
               onSessionUpdate={handleVsSessionUpdate}
+              onMatchWon={handleVersusMatchWon}
               onLeaveMatch={handleLeaveVersusRoom}
               onOpenRules={(ids) => {
                 soundEngine.playClick();
@@ -474,6 +914,8 @@ export default function App() {
         <EndlessHubScreen
           theme={activeTheme}
           onToggleTheme={handleToggleTheme}
+          authSession={authSession}
+          onOpenProfile={handleOpenProfile}
           onBack={() => {
             soundEngine.playClick();
             setScreen('modeSelect');
@@ -497,6 +939,7 @@ export default function App() {
           initialSave={null}
           options={options}
           nextBoardId={null}
+          onEndlessBoardCleared={handleEndlessBoardCleared}
           onNextRandomBoard={() => handleLaunchEndlessVariant(endlessFolderId)}
           onBackToFolder={() => {
             soundEngine.playClick();
@@ -517,9 +960,11 @@ export default function App() {
         <SoloHubScreen
           theme={activeTheme}
           onToggleTheme={handleToggleTheme}
+          authSession={authSession}
+          onOpenProfile={handleOpenProfile}
           levels={levels}
           saves={saves}
-          devMode={devMode}
+          devMode={isPrivileged}
           onUnlockDev={unlockDevMode}
           onLockDev={lockDevMode}
           onBack={() => {
@@ -543,10 +988,12 @@ export default function App() {
         <FolderScreen
           theme={activeTheme}
           onToggleTheme={handleToggleTheme}
+          authSession={authSession}
+          onOpenProfile={handleOpenProfile}
           folderId={activeFolderId}
           boards={activeFolderBoards}
           saves={saves}
-          devMode={devMode}
+          devMode={isPrivileged}
           onUnlockDev={unlockDevMode}
           onLockDev={lockDevMode}
           onBack={() => {
@@ -558,6 +1005,7 @@ export default function App() {
             handleResetBoardRetry(boardId, givens);
             soundEngine.playClick();
           }}
+          onOpenLevelRank={handleOpenLevelRank}
           onOpenRules={(ids) => {
             soundEngine.playClick();
             setRulesModalVariantIds(ids);
@@ -579,6 +1027,7 @@ export default function App() {
           nextBoardId={nextBoardId}
           onSaveChange={handleSaveBoardChange}
           onResetBoardRetry={handleResetBoardRetry}
+          onSoloBoardCleared={handleSoloBoardCleared}
           onBackToFolder={() => {
             soundEngine.playClick();
             setScreen('folder');
@@ -595,7 +1044,7 @@ export default function App() {
         />
       )}
 
-      {screen === 'studio' && devMode && (
+      {screen === 'studio' && isPrivileged && (
         <BoardStudioScreen
           initialFolderId={activeFolderId}
           levels={levels}
@@ -620,6 +1069,45 @@ export default function App() {
       )}
 
       {/* Global Modals */}
+      <ProfileModal
+        isOpen={showProfile}
+        authSession={authSession}
+        devMode={isPrivileged}
+        localStats={{
+          totalEarnedStars,
+          totalMaxStars,
+          totalCompleted,
+          totalBoards,
+          bestEndlessScore,
+          localVsWins,
+        }}
+        onRefreshUser={updateCachedUser}
+        onUnlockTester={handleUnlockTester}
+        onLockTester={handleLockTester}
+        onUpdateTesterName={handleUpdateTesterName}
+        onSignOut={handleSignOut}
+        onSwitchToAuth={handleSwitchToAuth}
+        onClose={() => setShowProfile(false)}
+      />
+
+      <LeaderboardModal
+        isOpen={Boolean(leaderboardModal)}
+        mode={leaderboardModal?.mode || 'global'}
+        levelBoard={leaderboardModal?.board || null}
+        authSession={authSession}
+        onSwitchToAuth={handleSwitchToAuth}
+        onUnlockTester={handleUnlockTester}
+        onClose={() => setLeaderboardModal(null)}
+      />
+
+      <GuestGateModal
+        isOpen={Boolean(guestGateFeature)}
+        featureLabel={guestGateFeature || 'Online Multiplayer & Leaderboards'}
+        onSignIn={handleSwitchToAuth}
+        onUnlockTester={handleUnlockTester}
+        onClose={() => setGuestGateFeature(null)}
+      />
+
       <OptionsModal
         isOpen={showOptions}
         options={options}

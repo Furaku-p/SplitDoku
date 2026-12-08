@@ -6,6 +6,12 @@ import { normalizeDurationTier } from '../state/storage.js';
 
 export const MAX_HEARTS = 5;
 
+export const SOLO_STAR_THRESHOLDS = {
+  three: 0.75,
+  two: 0.4,
+  one: 0.15,
+};
+
 const STANDARD_HEART_BONUS = {
   1: 1000,
   2: 2500,
@@ -49,9 +55,10 @@ export function getStandardMaxScore(difficulty = 'Medium') {
 
 export function calculateStarRating(totalScore, difficulty = 'Medium') {
   const standardMax = getStandardMaxScore(difficulty);
-  if (totalScore >= 0.75 * standardMax) return 3;
-  if (totalScore >= 0.4 * standardMax) return 2;
-  if (totalScore >= 0.15 * standardMax) return 1;
+  const ratio = standardMax > 0 ? totalScore / standardMax : 0;
+  if (ratio >= SOLO_STAR_THRESHOLDS.three) return 3;
+  if (ratio >= SOLO_STAR_THRESHOLDS.two) return 2;
+  if (ratio >= SOLO_STAR_THRESHOLDS.one) return 1;
   return 0;
 }
 

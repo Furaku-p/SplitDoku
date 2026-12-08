@@ -47,6 +47,16 @@ function standaloneIndexHtmlPlugin() {
         fs.writeFileSync(distApiPhp, phpSource, 'utf8');
         fs.writeFileSync(rootApiPhp, phpSource, 'utf8');
       }
+
+      // Prune any stray files/folders in dist/ so dist/ contains ONLY index.html and api.php
+      if (fs.existsSync(distDir)) {
+        const keep = new Set(['index.html', 'api.php']);
+        for (const entry of fs.readdirSync(distDir)) {
+          if (!keep.has(entry)) {
+            fs.rmSync(path.join(distDir, entry), { recursive: true, force: true });
+          }
+        }
+      }
     },
   };
 }

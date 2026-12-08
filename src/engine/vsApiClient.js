@@ -6,9 +6,32 @@
  */
 
 import { generateRandomVersusCustomBoard } from './endlessGenerator.js';
+import {
+  SUPPLY_DROP_SECONDS,
+  MAX_BACKPACK_SLOTS,
+  POWERUP_MAP,
+  drawRandomPowerUp,
+  isOffensiveSabotage,
+} from './sabotageEngine.js';
 
 export const VS_POLL_INTERVAL_MS = 1500;
 export const CREATE_PLAY_BUILD_SECONDS = 240;
+
+const SABOTAGE_ALLOWED_POOLS = [
+  'classic', 'hybrid', 'thermo', 'palindrome', 'between', 'whispers',
+  'killer', 'arrow', 'zipper', 'kropki', 'xv', 'sandwich', 'evenodd',
+];
+
+function createEmptySabotageState() {
+  return {
+    backpack: [],
+    incomingSabotage: null,
+    incomingChrono: null,
+    pilferNotice: null,
+    activeSabotage: null,
+    shieldUntilTs: 0,
+  };
+}
 
 /**
  * Exact authoritative winner evaluation matching public/api.php decideWinner().
@@ -170,6 +193,13 @@ export function normalizeConfigForMode(mode, raw = {}) {
       buildSeconds: CREATE_PLAY_BUILD_SECONDS,
     };
   }
+  if (mode === 'sabotage') {
+    const boardCount = Math.max(1, Math.min(3, Math.round(Number(raw.boardCount) || 2)));
+    const variantPool = SABOTAGE_ALLOWED_POOLS.includes(raw.variantPool)
+      ? raw.variantPool
+      : 'classic';
+    return { boardCount, maxHearts: 5, variantPool };
+  }
   const boardCount = Math.max(1, Math.min(5, Math.round(Number(raw.boardCount) || 3)));
   const maxHearts = [3, 5, 10].includes(Number(raw.maxHearts)) ? Number(raw.maxHearts) : 5;
   const variantPool = ['classic', 'single', 'hybrid'].includes(raw.variantPool)
@@ -207,6 +237,9 @@ export async function checkOnlineApiAvailability() {
 }
 
 async function postApi(action, payload = {}) {
+  if (typeof window !== 'undefined' && window.location.protocol === 'file:') {
+    throw new Error('Online server unavailable in local file:// mode. Host on gameedukasi.com or Play as Guest.');
+  }
   const res = await fetch('./api.php', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -215,18 +248,62 @@ async function postApi(action, payload = {}) {
   });
   const text = await res.text();
   if (text.trim().startsWith('<?php')) {
-    throw new Error('PHP backend is not active on this host. Use Local Bot Sparring or host on gameedukasi.com.');
+    throw new Error('PHP backend is not active on this host. Host on gameedukasi.com for online accounts, or Play as Guest.');
   }
   let data;
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error('Unexpected response from Versus server.');
+    throw new Error('Unexpected response from server.');
   }
   if (!res.ok || !data?.ok) {
     throw new Error(data?.error || `Server error (${res.status})`);
   }
   return data;
+}
+
+/* -------------------------------------------------------------------------- */
+/* ACCOUNT AUTH & LEADERBOARD API METHODS                                     */
+/* -------------------------------------------------------------------------- */
+
+export async function registerAccount({ username, password, initialScores = [], bestEndlessScore = 0 }) {
+  return postApi('register', { username, password, initialScores, bestEndlessScore });
+}
+
+export async function loginAccount({ username, password, syncScores = [], bestEndlessScore = 0 }) {
+  return postApi('login', { username, password, syncScores, bestEndlessScore });
+}
+
+export async function fetchUserProfile({ authToken }) {
+  return postApi('get_profile', { authToken });
+}
+
+export async function submitSoloScore({ authToken, isTester = false, variantId, levelId, stars, bestTimeMs, heartsLeft }) {
+  return postApi('submit_score', {
+    authToken,
+    isTester,
+    variantId,
+    levelId,
+    stars,
+    bestTimeMs,
+    heartsLeft,
+  });
+}
+
+export async function submitEndlessScore({ authToken, isTester = false, endlessScore }) {
+  return postApi('submit_score', { authToken, isTester, endlessScore });
+}
+
+export async function submitVersusWin({ authToken, isTester = false }) {
+  return postApi('submit_score', { authToken, isTester, vsWin: true });
+}
+
+export async function fetchLevelLeaderboard({ levelId, authToken }) {
+  return postApi('get_level_leaderboard', { levelId, authToken });
+}
+
+export async function fetchGlobalLeaderboard({ category = 'stars', authToken }) {
+  return postApi('get_global_leaderboard', { category, authToken });
 }
 
 export function createOnlineVsClient() {
@@ -244,8 +321,14 @@ export function createOnlineVsClient() {
       postApi('start_match', { roomCode, playerToken, boards }),
     submitCustomBoard: ({ roomCode, playerToken, board }) =>
       postApi('submit_custom_board', { roomCode, playerToken, board }),
-    syncProgress: ({ roomCode, playerToken, progress }) =>
-      postApi('sync_progress', { roomCode, playerToken, ...(progress || {}) }),
+    syncProgress: ({ roomCode, playerToken, progress, sabotageSync, sabotageAction }) =>
+      postApi('sync_progress', {
+        roomCode,
+        playerToken,
+        ...(progress || {}),
+        ...(sabotageSync ? { sabotageSync } : {}),
+        ...(sabotageAction ? { sabotageAction } : {}),
+      }),
   };
 }
 
@@ -272,8 +355,17 @@ export function createLocalBotVsClient({ botName = 'Bot Nova' } = {}) {
   let botMistakeCounter = 0;
   let botReadyAt = 0;
 
-  function cloneResponse(includeToken = false) {
+  // Mode 3: SABOTAGE Bot Nova AI timers & state
+  let botDropRemainingMs = SUPPLY_DROP_SECONDS * 1000;
+  let botDropReady = false;
+  let botChronoFreezeMs = 0;
+  let botNextUseMs = 0;
+  let botSlowUntilMs = 0;
+  let botSpeedBoostUntilMs = 0;
+
+  function cloneResponse(includeToken = false, extra = {}) {
     const status = state.room.status;
+    const isSab = state.room.mode === 'sabotage';
     const players = state.players.map((p) => {
       const exposeCustom = p.playerSlot === 1 || status === 'playing' || status === 'finished';
       return {
@@ -281,7 +373,11 @@ export function createLocalBotVsClient({ botName = 'Bot Nova' } = {}) {
         playerName: p.playerName,
         isReady: p.isReady,
         boardSubmitted: p.boardSubmitted,
-        customBoard: exposeCustom && p.customBoard ? JSON.parse(JSON.stringify(p.customBoard)) : null,
+        customBoard:
+          !isSab && exposeCustom && p.customBoard
+            ? JSON.parse(JSON.stringify(p.customBoard))
+            : null,
+        sabotageState: isSab && p.sabotageState ? JSON.parse(JSON.stringify(p.sabotageState)) : null,
         currentBoardIdx: p.currentBoardIdx,
         filledCount: p.filledCount,
         heartsLeft: p.heartsLeft,
@@ -309,9 +405,106 @@ export function createLocalBotVsClient({ botName = 'Bot Nova' } = {}) {
             : null,
       },
       players,
+      ...extra,
     };
     if (includeToken) out.playerToken = state.playerToken;
     return out;
+  }
+
+  function advanceBotSabotage(dt, now, p1, bot) {
+    if (state.room.mode !== 'sabotage') return;
+    const nowSec = Math.floor(now / 1000);
+    const botSab = bot.sabotageState;
+    const p1Sab = p1.sabotageState;
+
+    // 1. Supply Drop 90s cycle (respecting Chrono Freeze)
+    if (botChronoFreezeMs > 0) {
+      botChronoFreezeMs = Math.max(0, botChronoFreezeMs - dt);
+    } else if (!botDropReady) {
+      botDropRemainingMs = Math.max(0, botDropRemainingMs - dt);
+      if (botDropRemainingMs === 0) {
+        botDropReady = true;
+      }
+    }
+
+    if (botDropReady && botSab.backpack.length < MAX_BACKPACK_SLOTS) {
+      botSab.backpack.push(drawRandomPowerUp());
+      botDropReady = false;
+      botDropRemainingMs = SUPPLY_DROP_SECONDS * 1000;
+      botNextUseMs = now + 5000 + Math.floor(Math.random() * 6000);
+    }
+
+    // 2. Expire active sabotage on Bot Nova if timed out
+    if (botSab.activeSabotage && botSab.activeSabotage.endsAtMs && now >= botSab.activeSabotage.endsAtMs) {
+      botSab.activeSabotage = null;
+      botSab.shieldUntilTs = Math.max(botSab.shieldUntilTs || 0, nowSec + 5);
+    }
+
+    // 3. Realistic Bot Nova Power-Up usage
+    if (botSab.backpack.length > 0 && now >= botNextUseMs) {
+      let chosenIdx = -1;
+      for (let i = 0; i < botSab.backpack.length; i++) {
+        const pid = botSab.backpack[i];
+        if (pid === 'heart_mend' && bot.heartsLeft >= (state.room.config.maxHearts || 5)) continue;
+        if (pid === 'backpack_pilfer' && (!p1Sab.backpack || p1Sab.backpack.length === 0)) continue;
+        chosenIdx = i;
+        break;
+      }
+
+      if (chosenIdx !== -1) {
+        const pid = botSab.backpack[chosenIdx];
+        const def = POWERUP_MAP[pid];
+        botSab.backpack.splice(chosenIdx, 1);
+
+        if (isOffensiveSabotage(pid)) {
+          p1Sab.incomingSabotage = {
+            id: `bot-sab-${now}-${Math.random().toString(36).slice(2, 6)}`,
+            type: pid,
+            category: def.category,
+            durationSec: def.durationSec || 30,
+            stepsRequired: def.stepsRequired || 0,
+            caster: bot.playerName,
+            issuedTs: nowSec,
+          };
+        } else if (pid === 'chrono_freeze') {
+          botDropRemainingMs = Math.max(0, botDropRemainingMs - 20000);
+          p1Sab.incomingChrono = {
+            id: `bot-chrono-${now}-${Math.random().toString(36).slice(2, 6)}`,
+            freezeSec: 20,
+            caster: bot.playerName,
+            issuedTs: nowSec,
+          };
+        } else if (pid === 'backpack_pilfer' && p1Sab.backpack.length > 0) {
+          const stealIdx = Math.floor(Math.random() * p1Sab.backpack.length);
+          const stolen = p1Sab.backpack.splice(stealIdx, 1)[0];
+          botSab.backpack.push(stolen);
+          p1Sab.pilferNotice = {
+            id: `bot-pilfer-${now}-${Math.random().toString(36).slice(2, 6)}`,
+            stolenType: stolen,
+            thief: bot.playerName,
+            issuedTs: nowSec,
+          };
+        } else if (pid === 'insight_reveal') {
+          bot.filledCount = Math.min(80, bot.filledCount + 1);
+        } else if (pid === 'heart_mend') {
+          bot.heartsLeft = Math.min(state.room.config.maxHearts || 5, bot.heartsLeft + 1);
+        } else if (pid === 'aegis_shield') {
+          botSab.activeSabotage = null;
+          botSlowUntilMs = 0;
+          botSab.shieldUntilTs = nowSec + 15;
+        } else if (pid === 'candidate_scan') {
+          botSpeedBoostUntilMs = now + 15000;
+        }
+
+        // Auto-insert held drop if a slot just opened
+        if (botDropReady && botSab.backpack.length < MAX_BACKPACK_SLOTS) {
+          botSab.backpack.push(drawRandomPowerUp());
+          botDropReady = false;
+          botDropRemainingMs = SUPPLY_DROP_SECONDS * 1000;
+        }
+      }
+      botNextUseMs = now + 10000 + Math.floor(Math.random() * 8000);
+    }
   }
 
   function advanceBot() {
@@ -340,7 +533,6 @@ export function createLocalBotVsClient({ botName = 'Bot Nova' } = {}) {
         botStepAccumMs = 0;
         botCurrentStreak = 0;
         botMistakeCounter = 0;
-        // Bot plays P1's custom board
         bot.filledCount = countGivens(p1.customBoard?.givens);
         bot.heartsLeft = state.room.config.maxHearts || 5;
       }
@@ -351,18 +543,20 @@ export function createLocalBotVsClient({ botName = 'Bot Nova' } = {}) {
       if (bot.isFinished || bot.isEliminated) return;
       const dt = Math.max(0, now - botLastTickMs);
       botLastTickMs = now;
+
+      advanceBotSabotage(dt, now, p1, bot);
+
       botStepAccumMs += dt;
-
-      // Bot makes ~1 move every 4.2 seconds (steady, engaging sparring pace)
-      const STEP_MS = 4200;
+      const baseStepMs = now < botSlowUntilMs ? 6500 : now < botSpeedBoostUntilMs ? 3100 : 4200;
       const totalBoards =
-        state.room.mode === 'race' ? Math.max(1, state.room.boards?.length || 1) : 1;
+        state.room.mode === 'race' || state.room.mode === 'sabotage'
+          ? Math.max(1, state.room.boards?.length || 1)
+          : 1;
 
-      while (botStepAccumMs >= STEP_MS && !bot.isFinished && !bot.isEliminated) {
-        botStepAccumMs -= STEP_MS;
+      while (botStepAccumMs >= baseStepMs && !bot.isFinished && !bot.isEliminated) {
+        botStepAccumMs -= baseStepMs;
         botMistakeCounter++;
 
-        // ~9% mistake chance periodically so bot heart count feels realistic
         const madeMistake = botMistakeCounter % 11 === 0 && Math.random() < 0.55;
         if (madeMistake) {
           botCurrentStreak = 0;
@@ -379,7 +573,10 @@ export function createLocalBotVsClient({ botName = 'Bot Nova' } = {}) {
         bot.maxStreak = Math.max(bot.maxStreak, botCurrentStreak);
 
         if (bot.filledCount >= 81) {
-          if (state.room.mode === 'race' && bot.currentBoardIdx + 1 < totalBoards) {
+          if (
+            (state.room.mode === 'race' || state.room.mode === 'sabotage') &&
+            bot.currentBoardIdx + 1 < totalBoards
+          ) {
             bot.currentBoardIdx += 1;
             const nextBoard = state.room.boards[bot.currentBoardIdx];
             bot.filledCount = countGivens(nextBoard?.givens);
@@ -404,7 +601,8 @@ export function createLocalBotVsClient({ botName = 'Bot Nova' } = {}) {
     isOfflineBot: true,
 
     async createRoom({ mode, playerName, config }) {
-      const normalizedMode = mode === 'race' ? 'race' : 'create_play';
+      const normalizedMode =
+        mode === 'race' ? 'race' : mode === 'sabotage' ? 'sabotage' : 'create_play';
       const normalizedCfg = normalizeConfigForMode(normalizedMode, config);
       const codeNum = Math.floor(1000 + Math.random() * 9000);
       const roomCode = `SV-${codeNum}`;
@@ -432,6 +630,7 @@ export function createLocalBotVsClient({ botName = 'Bot Nova' } = {}) {
             isReady: false,
             boardSubmitted: false,
             customBoard: null,
+            sabotageState: normalizedMode === 'sabotage' ? createEmptySabotageState() : null,
             currentBoardIdx: 0,
             filledCount: 0,
             heartsLeft: normalizedCfg.maxHearts,
@@ -446,6 +645,7 @@ export function createLocalBotVsClient({ botName = 'Bot Nova' } = {}) {
             isReady: true,
             boardSubmitted: false,
             customBoard: null,
+            sabotageState: normalizedMode === 'sabotage' ? createEmptySabotageState() : null,
             currentBoardIdx: 0,
             filledCount: 0,
             heartsLeft: normalizedCfg.maxHearts,
@@ -511,7 +711,7 @@ export function createLocalBotVsClient({ botName = 'Bot Nova' } = {}) {
         }
       } else {
         if (!Array.isArray(boards) || boards.length !== state.room.config.boardCount) {
-          throw new Error('Invalid Race boards pack.');
+          throw new Error('Invalid boards pack.');
         }
         state.room.boards = boards;
         state.room.status = 'playing';
@@ -521,6 +721,12 @@ export function createLocalBotVsClient({ botName = 'Bot Nova' } = {}) {
         botStepAccumMs = 0;
         botCurrentStreak = 0;
         botMistakeCounter = 0;
+        botDropRemainingMs = SUPPLY_DROP_SECONDS * 1000;
+        botDropReady = false;
+        botChronoFreezeMs = 0;
+        botNextUseMs = now + 8000;
+        botSlowUntilMs = 0;
+        botSpeedBoostUntilMs = 0;
         const firstGivens = countGivens(boards[0]?.givens);
         for (const p of state.players) {
           p.currentBoardIdx = 0;
@@ -530,6 +736,9 @@ export function createLocalBotVsClient({ botName = 'Bot Nova' } = {}) {
           p.finishTimeMs = null;
           p.isFinished = false;
           p.isEliminated = false;
+          if (state.room.mode === 'sabotage') {
+            p.sabotageState = createEmptySabotageState();
+          }
         }
       }
 
@@ -543,17 +752,67 @@ export function createLocalBotVsClient({ botName = 'Bot Nova' } = {}) {
       }
       state.players[0].customBoard = board;
       state.players[0].boardSubmitted = true;
-      // Ensure Bot Nova also submits its verified board right away
       advanceBot();
       return cloneResponse();
     },
 
-    async syncProgress({ progress }) {
+    async syncProgress({ progress, sabotageSync, sabotageAction }) {
       if (!state) throw new Error('No active local session.');
       const p1 = state.players[0];
+      const bot = state.players[1];
+      let pilferResult = null;
+      const now = Date.now();
+      const nowSec = Math.floor(now / 1000);
 
-      if (state.room.status === 'playing' && progress) {
-        if (!p1.isFinished && !p1.isEliminated) {
+      if (state.room.status === 'playing') {
+        if (state.room.mode === 'sabotage') {
+          if (sabotageSync) {
+            const pendingId = p1.sabotageState.pilferNotice?.id || '';
+            const ackId = sabotageSync.ackPilferId || '';
+            if (Array.isArray(sabotageSync.backpack) && (!pendingId || pendingId === ackId)) {
+              p1.sabotageState.backpack = sabotageSync.backpack.slice(0, MAX_BACKPACK_SLOTS);
+            }
+            if ('activeSabotage' in sabotageSync) {
+              p1.sabotageState.activeSabotage = sabotageSync.activeSabotage;
+            }
+            if (sabotageSync.shieldUntilTs != null) {
+              p1.sabotageState.shieldUntilTs = sabotageSync.shieldUntilTs;
+            }
+          }
+
+          if (sabotageAction) {
+            const actId = sabotageAction.id || `act-${now}`;
+            if (sabotageAction.kind === 'cast_sabotage') {
+              if ((bot.sabotageState.shieldUntilTs || 0) <= nowSec) {
+                botSlowUntilMs = now + 18000;
+                bot.sabotageState.activeSabotage = {
+                  id: actId,
+                  type: sabotageAction.type,
+                  category: sabotageAction.category,
+                  endsAtMs: now + 20000,
+                };
+              }
+            } else if (sabotageAction.kind === 'cast_chrono_freeze') {
+              botChronoFreezeMs += 20000;
+            } else if (sabotageAction.kind === 'cast_pilfer') {
+              if (bot.sabotageState.backpack.length === 0) {
+                pilferResult = { id: actId, success: false, reason: 'empty' };
+              } else {
+                const pickIdx = Math.floor(Math.random() * bot.sabotageState.backpack.length);
+                const stolenType = bot.sabotageState.backpack.splice(pickIdx, 1)[0];
+                pilferResult = { id: actId, success: true, stolenType };
+                const repIdx = p1.sabotageState.backpack.indexOf('backpack_pilfer');
+                if (repIdx !== -1) {
+                  p1.sabotageState.backpack[repIdx] = stolenType;
+                } else if (p1.sabotageState.backpack.length < MAX_BACKPACK_SLOTS) {
+                  p1.sabotageState.backpack.push(stolenType);
+                }
+              }
+            }
+          }
+        }
+
+        if (progress && !p1.isFinished && !p1.isEliminated) {
           if (progress.currentBoardIdx != null) p1.currentBoardIdx = progress.currentBoardIdx;
           if (progress.filledCount != null) p1.filledCount = progress.filledCount;
           if (progress.heartsLeft != null) p1.heartsLeft = progress.heartsLeft;
@@ -579,7 +838,7 @@ export function createLocalBotVsClient({ botName = 'Bot Nova' } = {}) {
         }
       }
 
-      return cloneResponse();
+      return cloneResponse(false, pilferResult ? { pilferResult } : {});
     },
   };
 }

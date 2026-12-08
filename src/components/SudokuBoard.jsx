@@ -31,6 +31,8 @@ export function SudokuBoard({
   draftCage = null,
   onClickSandwichRow = null,
   onClickSandwichCol = null,
+  sabotageFx = null,
+  crossClues = null,
 }) {
   const [isShaking, setIsShaking] = useState(false);
 
@@ -45,7 +47,37 @@ export function SudokuBoard({
     };
   }, [boardShakeSeq]);
 
+  const ruleBlackout = Boolean(sabotageFx?.ruleBlackout);
+  const earthquakeShake = Boolean(sabotageFx?.earthquakeShake);
+  const boardFlip = Boolean(sabotageFx?.boardFlip);
+  const fogBoxSet = useMemo(
+    () => new Set(Array.isArray(sabotageFx?.inkFogBoxes) ? sabotageFx.inkFogBoxes : []),
+    [sabotageFx?.inkFogBoxes]
+  );
+  const phantomSet = useMemo(
+    () => new Set(Array.isArray(sabotageFx?.phantomCells) ? sabotageFx.phantomCells : []),
+    [sabotageFx?.phantomCells]
+  );
+
   const v = useMemo(() => normalizeVariants(variants), [variants]);
+  const hasAnyVariant = useMemo(
+    () =>
+      v.thermos.length > 0 ||
+      v.palindromes.length > 0 ||
+      v.betweens.length > 0 ||
+      v.whispers.length > 0 ||
+      v.cages.length > 0 ||
+      v.arrows.length > 0 ||
+      v.zippers.length > 0 ||
+      v.kropki.length > 0 ||
+      v.xv.length > 0 ||
+      Object.keys(v.sandwich.rows).length > 0 ||
+      Object.keys(v.sandwich.cols).length > 0 ||
+      v.parity.even.length > 0 ||
+      v.parity.odd.length > 0,
+    [v]
+  );
+  const dimClassicGivens = ruleBlackout && !hasAnyVariant;
   const hasSandwichRows = Object.keys(v.sandwich.rows).length > 0 || Boolean(onClickSandwichRow);
   const hasSandwichCols = Object.keys(v.sandwich.cols).length > 0 || Boolean(onClickSandwichCol);
   const showLeftGutter = showCoords || hasSandwichRows;
@@ -84,11 +116,19 @@ export function SudokuBoard({
 
       <div
         style={{ boxShadow: 'var(--shadow-board)' }}
-        className={`game-card rounded-2xl p-2.5 sm:p-4 ${
-          isShaking ? 'animate-board-shake' : ''
+        className={`game-card rounded-2xl p-2.5 transition-transform duration-300 sm:p-4 ${
+          earthquakeShake
+            ? 'animate-sabotage-earthquake'
+            : isShaking
+              ? 'animate-board-shake'
+              : ''
         }`}
       >
-        <div className={`grid gap-x-1.5 gap-y-1 ${leftColWidth}`}>
+        <div
+          className={`grid gap-x-1.5 gap-y-1 transition-transform duration-300 ${leftColWidth} ${
+            boardFlip ? 'rotate-180' : ''
+          }`}
+        >
           {showLeftGutter && showTopGutter && <div aria-hidden="true" />}
 
           {/* Top Gutter: 1–9 Coordinates + Sandwich Col Clues */}
@@ -140,7 +180,9 @@ export function SudokuBoard({
                             borderColor: 'var(--v-sandwich-border)',
                             color: 'var(--v-sandwich-text)',
                           }}
-                          className="font-tabular min-w-[22px] rounded-md border px-1 py-0.5 text-center text-[10px] font-bold leading-none sm:text-[11px]"
+                          className={`font-tabular min-w-[22px] rounded-md border px-1 py-0.5 text-center text-[10px] font-bold leading-none sm:text-[11px] ${
+                            ruleBlackout ? 'opacity-0' : ''
+                          }`}
                         >
                           {clue}
                         </span>
@@ -202,7 +244,9 @@ export function SudokuBoard({
                             borderColor: 'var(--v-sandwich-border)',
                             color: 'var(--v-sandwich-text)',
                           }}
-                          className="font-tabular min-w-[22px] rounded-md border px-1 py-0.5 text-center text-[10px] font-bold leading-none sm:text-[11px]"
+                          className={`font-tabular min-w-[22px] rounded-md border px-1 py-0.5 text-center text-[10px] font-bold leading-none sm:text-[11px] ${
+                            ruleBlackout ? 'opacity-0' : ''
+                          }`}
                         >
                           {clue}
                         </span>
@@ -217,12 +261,15 @@ export function SudokuBoard({
 
           {/* Crisp Framed 9×9 Board */}
           <div className="relative aspect-square w-full overflow-hidden rounded-xl border-2 border-[var(--border-subgrid)] bg-[var(--bg-board)]">
-            <VariantOverlay
-              variants={v}
-              layer="under"
-              draftLine={draftLine}
-              draftCage={draftCage}
-            />
+            {!ruleBlackout && (
+              <VariantOverlay
+                variants={v}
+                crossClues={crossClues}
+                layer="under"
+                draftLine={draftLine}
+                draftCage={draftCage}
+              />
+            )}
 
             <div
               role="grid"
@@ -234,12 +281,18 @@ export function SudokuBoard({
                 const c = getCol(idx);
                 const b = getBox(idx);
                 const isSelected = idx === selectedIndex;
+                const isFogged = fogBoxSet.has(b);
+                const isPhantomMasked = !isFogged && val !== 0 && phantomSet.has(idx);
                 const isPeer =
                   selectedIndex >= 0 &&
                   !isSelected &&
                   (r === selectedRow || c === selectedCol || b === selectedBox);
                 const isSameDigit =
-                  selectedDigit !== 0 && val === selectedDigit && !isSelected;
+                  !isFogged &&
+                  !isPhantomMasked &&
+                  selectedDigit !== 0 &&
+                  val === selectedDigit &&
+                  !isSelected;
 
                 const isMistakeHere = mistakeFlash && mistakeFlash.index === idx;
                 const waveStep = unitPulse?.waveMap?.[idx];
@@ -261,13 +314,16 @@ export function SudokuBoard({
                     mistakeSeq={isMistakeHere ? mistakeFlash.seq : 0}
                     pulseDelayMs={pulseDelayMs}
                     pulseSeq={unitPulse?.seq ?? 0}
+                    isFogged={isFogged}
+                    isPhantomMasked={isPhantomMasked}
+                    dimGiven={dimClassicGivens}
                     onSelect={onSelectCell}
                   />
                 );
               })}
             </div>
 
-            <VariantOverlay variants={v} layer="over" />
+            {!ruleBlackout && <VariantOverlay variants={v} crossClues={crossClues} layer="over" />}
           </div>
         </div>
       </div>

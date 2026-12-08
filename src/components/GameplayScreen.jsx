@@ -48,6 +48,8 @@ export function GameplayScreen({
   nextBoardId,
   onSaveChange,
   onResetBoardRetry,
+  onSoloBoardCleared,
+  onEndlessBoardCleared,
   onNextRandomBoard,
   onBackToFolder,
   onOpenNextBoard,
@@ -124,7 +126,9 @@ export function GameplayScreen({
   const [unitPulse, setUnitPulse] = useState(null);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showVictoryModal, setShowVictoryModal] = useState(false);
+  const [endlessEarnedScore, setEndlessEarnedScore] = useState(0);
   const seqRef = useRef(1);
+  const runStartMsRef = useRef(Date.now());
 
   const persistState = useCallback(
     (overrides = {}) => {
@@ -352,6 +356,36 @@ export function GameplayScreen({
           setHasClearedOnce(true);
           setHighScore((prev) => Math.max(prev, breakdown.totalScore));
           setBestStars((prev) => Math.max(prev, breakdown.stars));
+
+          if (onSoloBoardCleared) {
+            const sessionElapsedMs = Math.max(500, Date.now() - runStartMsRef.current);
+            const bestTimeMs =
+              elapsedSeconds > 0
+                ? Math.max(elapsedSeconds * 1000, sessionElapsedMs < (elapsedSeconds + 2) * 1000 ? sessionElapsedMs : elapsedSeconds * 1000)
+                : sessionElapsedMs;
+            onSoloBoardCleared({
+              variantId: folderId,
+              levelId: board.id,
+              stars: breakdown.stars,
+              bestTimeMs: Math.round(bestTimeMs),
+              heartsLeft,
+              totalScore: breakdown.totalScore,
+            });
+          }
+        } else {
+          const endlessBreakdown = calculateSoloScore({
+            emptyCells: emptyCellsCount,
+            heartsLeft: MAX_HEARTS,
+            elapsedSeconds,
+            durationTier: 'Medium',
+            difficulty: 'Medium',
+            maxStreak: nextMax,
+            isFirstClear: false,
+          });
+          setEndlessEarnedScore(endlessBreakdown.totalScore);
+          if (onEndlessBoardCleared) {
+            onEndlessBoardCleared({ endlessScore: endlessBreakdown.totalScore });
+          }
         }
         setShowVictoryModal(true);
         soundEngine.playVictory();
@@ -376,9 +410,13 @@ export function GameplayScreen({
       hasClearedOnce,
       emptyCellsCount,
       elapsedSeconds,
+      folderId,
+      board.id,
       board.estTime,
       board.difficulty,
       highScore,
+      onSoloBoardCleared,
+      onEndlessBoardCleared,
     ]
   );
 
@@ -705,6 +743,12 @@ export function GameplayScreen({
                 Endless Board Solved!
               </div>
               <h2 className="mt-1 text-2xl font-black text-[var(--ink-primary)]">{board.title}</h2>
+              {endlessEarnedScore > 0 && (
+                <div className="mt-1 font-tabular text-2xl font-black text-[var(--accent-teal)]">
+                  {endlessEarnedScore.toLocaleString()}{' '}
+                  <span className="text-xs font-bold text-[var(--ink-secondary)]">pts</span>
+                </div>
+              )}
               <p className="mt-2 font-tabular text-sm font-bold text-[var(--ink-secondary)]">
                 Time: {formatDuration(elapsedSeconds)} · Max Streak: ×{maxStreak}
               </p>

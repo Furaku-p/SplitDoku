@@ -11,6 +11,7 @@ import {
   IconRestart,
   IconCheck,
   IconSparkles,
+  IconLock,
 } from './Icons.jsx';
 
 const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -20,12 +21,15 @@ const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
  * - Solo Mode: Timer, 5 Hearts (♥ ♥ ♥ ♥ ♥), Try #N pill, live Combo Streak badge,
  *   chunky 3×3 Number Pad (1–9), and Notes (N) / Undo (Z) / Erase / Reset keys.
  * - Endless Mode: Timer, Free Play badge (no hearts/game over), Next Random Board trigger.
+ * - Sabotage Mode: Supports Mirror Lock (disables Undo/Erase/Notes) & Numpad Scramble (shuffles 1–9).
  */
 export function ControlPanel({
   isEndless = false,
   maxHearts = MAX_HEARTS,
   statusPillText = null,
   hideReset = false,
+  lockTools = false,
+  digitOrder = null,
   elapsedSeconds,
   strikes,
   streak,
@@ -43,6 +47,9 @@ export function ControlPanel({
   onNextRandomBoard,
 }) {
   const livesLeft = Math.max(0, maxHearts - strikes);
+  const padDigits =
+    Array.isArray(digitOrder) && digitOrder.length === 9 ? digitOrder : DIGITS;
+  const isScrambled = Array.isArray(digitOrder) && digitOrder.length === 9;
 
   return (
     <aside
@@ -114,16 +121,16 @@ export function ControlPanel({
         </div>
       )}
 
-      {/* Chunky 3×3 Tactile Number Buttons (1–9) */}
+      {/* Chunky 3×3 Tactile Number Buttons (1–9, scrambled during Numpad Scramble) */}
       <div className="grid grid-cols-9 gap-1 sm:gap-1.5 md:grid-cols-3 md:gap-2 lg:gap-2.5">
-        {DIGITS.map((digit) => {
+        {padDigits.map((digit, posIdx) => {
           const rem = remainingCounts[digit] ?? 0;
           const done = rem === 0;
           const isMatching = selectedValue === digit;
 
           return (
             <button
-              key={digit}
+              key={`slot-${posIdx}-d-${digit}`}
               type="button"
               onClick={() => onInputDigit(digit)}
               disabled={(done && !notesMode) || !isPlaying}
@@ -133,11 +140,18 @@ export function ControlPanel({
                   ? 'border border-[var(--border-card)] bg-[var(--bg-subtle)] text-[var(--ink-muted)] opacity-60'
                   : notesMode
                     ? 'btn-soft-3d border-[var(--accent-coral)]/70 text-[var(--ink-primary)]'
-                    : isMatching
-                      ? 'btn-soft-3d border-[var(--ink-player)] bg-[var(--bg-same)] text-[var(--ink-player)]'
-                      : 'btn-soft-3d text-[var(--ink-primary)]'
+                    : isScrambled
+                      ? 'btn-soft-3d border-[var(--accent-amber)]/75 text-[var(--ink-primary)]'
+                      : isMatching
+                        ? 'btn-soft-3d border-[var(--ink-player)] bg-[var(--bg-same)] text-[var(--ink-player)]'
+                        : 'btn-soft-3d text-[var(--ink-primary)]'
               } disabled:cursor-default`}
             >
+              {isScrambled && (
+                <span className="font-tabular absolute right-1.5 top-1 text-[8px] font-bold text-[var(--accent-amber)]">
+                  [{posIdx + 1}]
+                </span>
+              )}
               <span className="font-tabular text-lg font-black leading-none sm:text-xl md:text-2xl">
                 {digit}
               </span>
@@ -158,16 +172,21 @@ export function ControlPanel({
         <button
           type="button"
           onClick={onToggleNotes}
+          disabled={lockTools || !isPlaying}
           aria-pressed={notesMode}
-          className={`flex items-center justify-center gap-1.5 rounded-2xl px-2.5 py-3 text-xs font-extrabold ${
-            notesMode ? 'btn-primary-3d' : 'btn-soft-3d'
+          className={`flex items-center justify-center gap-1.5 rounded-2xl px-2.5 py-3 text-xs font-extrabold disabled:cursor-not-allowed disabled:opacity-40 ${
+            notesMode && !lockTools ? 'btn-primary-3d' : 'btn-soft-3d'
           }`}
         >
-          <IconPencil className="h-4 w-4 shrink-0" />
+          {lockTools ? (
+            <IconLock className="h-3.5 w-3.5 shrink-0 text-[var(--accent-rose)]" />
+          ) : (
+            <IconPencil className="h-4 w-4 shrink-0" />
+          )}
           <span>Notes</span>
           <span
             className={`hidden font-tabular text-[10px] lg:inline ${
-              notesMode ? 'text-white/80' : 'text-[var(--ink-muted)]'
+              notesMode && !lockTools ? 'text-white/80' : 'text-[var(--ink-muted)]'
             }`}
           >
             (N)
@@ -177,10 +196,14 @@ export function ControlPanel({
         <button
           type="button"
           onClick={onUndo}
-          disabled={!canUndo || !isPlaying}
+          disabled={lockTools || !canUndo || !isPlaying}
           className="btn-soft-3d flex items-center justify-center gap-1.5 rounded-2xl px-2.5 py-3 text-xs font-extrabold disabled:cursor-not-allowed disabled:opacity-40"
         >
-          <IconUndo className="h-4 w-4 shrink-0 text-[var(--ink-secondary)]" />
+          {lockTools ? (
+            <IconLock className="h-3.5 w-3.5 shrink-0 text-[var(--accent-rose)]" />
+          ) : (
+            <IconUndo className="h-4 w-4 shrink-0 text-[var(--ink-secondary)]" />
+          )}
           <span>Undo</span>
           <span className="hidden font-tabular text-[10px] text-[var(--ink-muted)] lg:inline">
             (Z)
@@ -190,10 +213,14 @@ export function ControlPanel({
         <button
           type="button"
           onClick={onErase}
-          disabled={!isPlaying}
-          className="btn-soft-3d flex items-center justify-center gap-1.5 rounded-2xl px-2.5 py-3 text-xs font-extrabold disabled:opacity-40"
+          disabled={lockTools || !isPlaying}
+          className="btn-soft-3d flex items-center justify-center gap-1.5 rounded-2xl px-2.5 py-3 text-xs font-extrabold disabled:cursor-not-allowed disabled:opacity-40"
         >
-          <IconErase className="h-4 w-4 shrink-0 text-[var(--ink-secondary)]" />
+          {lockTools ? (
+            <IconLock className="h-3.5 w-3.5 shrink-0 text-[var(--accent-rose)]" />
+          ) : (
+            <IconErase className="h-4 w-4 shrink-0 text-[var(--ink-secondary)]" />
+          )}
           <span>Erase</span>
         </button>
 

@@ -13,7 +13,135 @@ const KEYS = {
   LAST_SESSION: 'sudoverse_last_session_v2',
   DEV_MODE: 'sudoverse_dev_mode_v2',
   VS_PLAYER_NAME: 'sudoverse_vs_player_name_v1',
+  AUTH_SESSION: 'sudoverse_auth_session_v1',
+  ENDLESS_BEST: 'sudoverse_endless_best_v1',
+  LOCAL_VS_WINS: 'sudoverse_local_vs_wins_v1',
 };
+
+export function loadAuthSession() {
+  try {
+    const raw = window.localStorage.getItem(KEYS.AUTH_SESSION);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (parsed.isGuest) {
+      if (parsed.isTester) {
+        const uname =
+          typeof parsed.user?.username === 'string' && parsed.user.username.trim()
+            ? parsed.user.username.trim().slice(0, 24)
+            : `Tester_${Math.floor(1000 + Math.random() * 9000)}`;
+        return {
+          isGuest: true,
+          isTester: true,
+          authToken: null,
+          user: {
+            id: 0,
+            username: uname,
+            totalStars: 0,
+            levelsCleared: 0,
+            bestEndlessScore: 0,
+            vsWins: 0,
+            createdTs: parsed.user?.createdTs || Math.floor(Date.now() / 1000),
+            lastLoginTs: parsed.user?.lastLoginTs || Math.floor(Date.now() / 1000),
+          },
+        };
+      }
+      return { isGuest: true, isTester: false, authToken: null, user: null };
+    }
+    if (parsed.authToken && parsed.user && parsed.user.username) {
+      return {
+        isGuest: false,
+        isTester: Boolean(parsed.isTester),
+        authToken: String(parsed.authToken),
+        user: parsed.user,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function createTesterGuestSession(customName = '') {
+  const clean = String(customName || '').trim().slice(0, 24);
+  const username = clean || `Tester_${Math.floor(1000 + Math.random() * 9000)}`;
+  const nowTs = Math.floor(Date.now() / 1000);
+  return {
+    isGuest: true,
+    isTester: true,
+    authToken: null,
+    user: {
+      id: 0,
+      username,
+      totalStars: 0,
+      levelsCleared: 0,
+      bestEndlessScore: 0,
+      vsWins: 0,
+      createdTs: nowTs,
+      lastLoginTs: nowTs,
+    },
+  };
+}
+
+export function saveAuthSession(session) {
+  try {
+    if (!session) {
+      window.localStorage.removeItem(KEYS.AUTH_SESSION);
+      return;
+    }
+    window.localStorage.setItem(KEYS.AUTH_SESSION, JSON.stringify(session));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function clearAuthSession() {
+  try {
+    window.localStorage.removeItem(KEYS.AUTH_SESSION);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function loadBestEndlessScore() {
+  try {
+    const raw = window.localStorage.getItem(KEYS.ENDLESS_BEST);
+    const n = Number(raw);
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function saveBestEndlessScore(score) {
+  try {
+    const next = Math.max(loadBestEndlessScore(), Math.floor(Number(score) || 0));
+    window.localStorage.setItem(KEYS.ENDLESS_BEST, String(next));
+    return next;
+  } catch {
+    return Math.floor(Number(score) || 0);
+  }
+}
+
+export function loadLocalVsWins() {
+  try {
+    const raw = window.localStorage.getItem(KEYS.LOCAL_VS_WINS);
+    const n = Number(raw);
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function incrementLocalVsWins() {
+  try {
+    const next = loadLocalVsWins() + 1;
+    window.localStorage.setItem(KEYS.LOCAL_VS_WINS, String(next));
+    return next;
+  } catch {
+    return 1;
+  }
+}
 
 export function loadVsPlayerName() {
   try {
@@ -266,6 +394,49 @@ export function getBoardCompletionStats(board, save) {
     bestStars,
     hasClearedOnce,
   };
+}
+
+export function getPackStarStats(boards = [], saves = {}) {
+  const list = Array.isArray(boards) ? boards : [];
+  let earnedStars = 0;
+  let completedCount = 0;
+  let inProgressCount = 0;
+  for (const b of list) {
+    const st = getBoardCompletionStats(b, saves[b.id]);
+    earnedStars += Math.max(0, Math.min(3, Number(st.bestStars) || 0));
+    if (st.status === 'completed') completedCount++;
+    else if (st.status === 'in_progress') inProgressCount++;
+  }
+  return {
+    earnedStars,
+    maxStars: list.length * 3,
+    completedCount,
+    inProgressCount,
+    totalBoards: list.length,
+  };
+}
+
+export function collectSyncableSoloScores(levels = {}, saves = {}) {
+  const out = [];
+  for (const folder of VARIANT_FOLDERS) {
+    const list = levels[folder.id] || [];
+    for (const b of list) {
+      const save = saves[b.id];
+      if (!save) continue;
+      const stats = getBoardCompletionStats(b, save);
+      if (stats.status === 'completed' || stats.hasClearedOnce) {
+        const heartsLeft = Math.max(1, 5 - (stats.strikes || 0));
+        out.push({
+          variantId: folder.id,
+          levelId: b.id,
+          stars: Math.max(0, Math.min(3, stats.bestStars || 0)),
+          bestTimeMs: Math.max(1000, Math.round((stats.elapsedSeconds || 60) * 1000)),
+          heartsLeft,
+        });
+      }
+    }
+  }
+  return out;
 }
 
 export const DURATION_TIERS = ['Short', 'Medium', 'Long', 'Very Long'];
