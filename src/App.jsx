@@ -30,6 +30,7 @@ import {
   incrementLocalVsWins,
 } from './state/storage.js';
 import { AuthScreen } from './components/AuthScreen.jsx';
+import { CreditsScreen } from './components/CreditsScreen.jsx';
 import { ProfileModal } from './components/ProfileModal.jsx';
 import { LeaderboardModal, GuestGateModal } from './components/LeaderboardModal.jsx';
 import {
@@ -718,12 +719,25 @@ export default function App() {
             soundEngine.playClick();
             setShowOptions(true);
           }}
+          onOpenCredits={() => {
+            soundEngine.playClick();
+            setScreen('credits');
+          }}
           onQuit={() => {
             soundEngine.playClick();
             setScreen('quit');
           }}
         />
       )}
+      
+        {screen === 'credits' && (
+          <CreditsScreen
+            onBack={() => {
+              soundEngine.playClick();
+              setScreen('menu');
+            }}
+          />
+        )}
 
       {screen === 'quit' && (
         <QuitScreen

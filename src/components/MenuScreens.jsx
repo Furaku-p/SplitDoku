@@ -166,6 +166,7 @@ export function MainMenuScreen({
   onPlay,
   onResume,
   onOpenOptions,
+  onOpenCredits,
   onQuit,
 }) {
   const isGuest = !authSession || (authSession.isGuest && !authSession.isTester);
@@ -259,18 +260,29 @@ export function MainMenuScreen({
               <IconSettings className="h-4 w-4 text-[var(--ink-secondary)]" />
               <span>OPTIONS</span>
             </button>
+            
+            <button
+                type="button"
+                onClick={onQuit}
+                className="btn-soft-3d flex items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-bold text-[var(--ink-secondary)] hover:text-[var(--accent-rose)]"
+              >
+                <IconPower className="h-4 w-4" />
+                <span>QUIT</span>
+              </button>
+            </div>
 
+            {/* Credits Button */}
             <button
               type="button"
-              onClick={onQuit}
-              className="btn-soft-3d flex items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-bold text-[var(--ink-secondary)] hover:text-[var(--accent-rose)]"
+              onClick={onOpenCredits}
+              className="btn-soft-3d flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-3 text-xs font-extrabold tracking-[0.12em] text-[var(--ink-secondary)]"
             >
-              <IconPower className="h-4 w-4" />
-              <span>QUIT</span>
+              <IconUsers className="h-4 w-4 text-[var(--accent-teal)]" />
+              <span>CREDITS</span>
             </button>
+
           </div>
-        </div>
-      </main>
+        </main>
     </div>
   );
 }
